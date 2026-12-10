@@ -1,5 +1,5 @@
-#include <awin/native_access.hpp>
 #include <awin/awin.hpp>
+#include <awin/native_access.hpp>
 
 void test_window()
 {
@@ -26,6 +26,6 @@ void test_window()
 
     while (!window.ready_to_close()) awin::poll_events();
     window.destroy();
-    assert(resize_called && "Close event was not called");
+    ACUL_ASSERT(resize_called && "Close event was not called");
     awin::destroy_library();
 }

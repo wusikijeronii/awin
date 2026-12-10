@@ -1,6 +1,5 @@
 #include <acul/utility.hpp>
 #include <awin/awin.hpp>
-#include <cstdlib>
 #include "../env.hpp"
 #include "platform.hpp"
 

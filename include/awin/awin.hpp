@@ -8,7 +8,6 @@
 #ifndef APP_AWIN_AWIN_H
 #define APP_AWIN_AWIN_H
 
-#include <acul/math.hpp>
 #include <acul/type_traits.hpp>
 #include <acul/event.hpp>
 #include <acul/log.hpp>

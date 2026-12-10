@@ -14,7 +14,7 @@ namespace awin
 
     const acul::vector<Monitor> &get_monitors()
     {
-        assert(platform::g_env);
+        ACUL_ASSERT(platform::g_env);
         return platform::g_env->monitors;
     }
 
@@ -52,8 +52,7 @@ namespace awin
 
         static bool contains(const Rect &outer, const Rect &inner)
         {
-            return inner.x >= outer.x && inner.y >= outer.y &&
-                   inner.x + inner.width <= outer.x + outer.width &&
+            return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width &&
                    inner.y + inner.height <= outer.y + outer.height;
         }
 
@@ -109,8 +108,8 @@ namespace awin
 
         window->active_monitor = monitor;
         if (notify && platform::g_env->events.monitor_change)
-            acul::events::dispatch_event_group<MonitorChangeEvent>(
-                platform::g_env->events.monitor_change, window->owner, monitor);
+            acul::events::dispatch_event_group<MonitorChangeEvent>(platform::g_env->events.monitor_change,
+                                                                   window->owner, monitor);
         return true;
     }
 

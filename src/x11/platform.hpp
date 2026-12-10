@@ -291,7 +291,7 @@ namespace awin::platform::x11
     //
     inline void grab_error_handler()
     {
-        assert(g_ctx->error_handler == NULL);
+        ACUL_ASSERT(g_ctx->error_handler == NULL);
         g_ctx->error_code = Success;
         g_ctx->error_handler = g_ctx->xlib.XSetErrorHandler(error_handler);
     }

@@ -224,7 +224,7 @@ namespace awin::platform::wayland
     static void libdecor_ready_callback(void *user_data, wl_callback *callback, u32 time)
     {
         g_ctx->libdecor.ready = true;
-        assert(g_ctx->libdecor.callback == callback);
+        ACUL_ASSERT(g_ctx->libdecor.callback == callback);
         wl_callback_destroy(g_ctx->libdecor.callback);
         g_ctx->libdecor.callback = NULL;
     }

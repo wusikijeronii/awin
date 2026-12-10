@@ -916,7 +916,7 @@ namespace awin::platform::x11
             count++;
         } while ((**s & 0xc0) == 0x80);
 
-        assert(count <= 6);
+        ACUL_ASSERT(count <= 6);
         return codepoint - offsets[count - 1];
     }
 

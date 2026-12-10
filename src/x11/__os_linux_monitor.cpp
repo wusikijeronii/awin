@@ -1,8 +1,5 @@
-#include <acul/math.hpp>
 #include <acul/utility.hpp>
 #include <awin/awin.hpp>
-#include <cstdlib>
-#include <cstring>
 #include "platform.hpp"
 
 namespace awin::platform::x11

@@ -1,7 +1,8 @@
-#include <acul/utility.hpp>
 #include <acul/io/fs/path.hpp>
+#include <acul/utility.hpp>
 #include <awin/popup.hpp>
 #include <windows.h>
+
 // Include windows first
 #include <acul/string/utils.hpp>
 #include <awin/native_access.hpp>
@@ -63,8 +64,8 @@ namespace awin
             return MB_OK;
         }
 
-        Buttons message_box(const char *message, const char *title, Style style, acul::initializer_list<Buttons> buttons,
-                            awin::Window *parent)
+        Buttons message_box(const char *message, const char *title, Style style,
+                            acul::initializer_list<Buttons> buttons, awin::Window *parent)
         {
             UINT icon_flag = style_to_icon(style);
             UINT buttons_flag = buttons_to_flags(buttons);
@@ -151,8 +152,7 @@ namespace awin
 
             acul::vector<acul::string> result;
 
-            if (*ptr == L'\0')
-                result.emplace_back(acul::utf16_to_utf8(dir));
+            if (*ptr == L'\0') result.emplace_back(acul::utf16_to_utf8(dir));
             else
             {
                 while (*ptr)
@@ -271,7 +271,7 @@ namespace awin
 
         void prepare_com_filter_pattern(ComFilter &filter, IFileDialog *file_dlg)
         {
-            assert(filter.pattern);
+            ACUL_ASSERT(filter.pattern);
             auto &pattern = *filter.pattern;
             for (size_t i = 0; i < filter.pattern->size(); ++i)
             {

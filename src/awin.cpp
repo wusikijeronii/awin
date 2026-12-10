@@ -1,6 +1,5 @@
-#include <acul/math.hpp>
+#include <acul/math/common.hpp>
 #include <awin/awin.hpp>
-#include <cmath>
 #include "env.hpp"
 
 namespace awin
@@ -49,7 +48,7 @@ namespace awin
     {
         using namespace platform;
 
-        assert(g_env && g_env->ed);
+        ACUL_ASSERT(g_env && g_env->ed);
         auto *ed = g_env->ed;
         auto &events = g_env->events;
         acul::events::cache_event_group(event_id::focus, events.focus, ed);
@@ -83,7 +82,7 @@ namespace awin
 
     void destroy_library()
     {
-        assert(platform::g_env);
+        ACUL_ASSERT(platform::g_env);
         AWIN_LOG_INFO("destroying window library");
         if (platform::g_env->next_window_background_hint)
         {
