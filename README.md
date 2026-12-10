@@ -1,6 +1,6 @@
-# App3d Window Library
+# Application Window Library
 
-**Awin** is a cross-platform windowing abstraction layer, developed as part of the **App3D** project.  
+**Awin** is a cross-platform windowing abstraction layer.
 It provides a unified C++ API for creating and managing windows on Linux and Microsoft Windows.  
 Awin is designed exclusively for Vulkan — no other graphics APIs are supported.
 
@@ -26,9 +26,9 @@ Awin is designed exclusively for Vulkan — no other graphics APIs are supported
 ### Bundled submodules
 The following dependencies are included as git submodules and must be checked out when cloning:
 
-- [acbt](https://repos.wusikijeronii.me/app3d/acbt)
-- [acul](https://repos.wusikijeronii.me/app3d/acul)
-- [agrb](https://repos.wusikijeronii.me/app3d/agrb) - Optional
+- [acbt](https://github.com/wusikijeronii/acbt)
+- [acul](https://github.com/wusikijeronii/acul)
+- [agrb](https://github.com/wusikijeronii/agrb) - Optional
 
 ### Supported OS:
 - Linux

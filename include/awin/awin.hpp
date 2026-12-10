@@ -1,6 +1,6 @@
 /***********************************************************************************
- * App3D Window Library
- * A library for creating and managing 3D windows within the App3D environment.
+ * Application Window Library
+ * A library for creating and managing application windows.
  * ----------------------------------------------------------------------------------
  * Copyright (c) 2023, Wusiki Jeronii <wusikijeronii@gmail.com>
  ***********************************************************************************/

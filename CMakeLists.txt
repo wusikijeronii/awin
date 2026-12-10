@@ -7,7 +7,7 @@ endif()
 project(awin
     VERSION 0.0.1
     LANGUAGES CXX C
-    DESCRIPTION "App3d Window Library")
+    DESCRIPTION "Application Window Library")
 
 if(NOT DEFINED ACBT_LOADED)
     include(cmake/utils.cmake)
