@@ -26,9 +26,9 @@ Awin is designed exclusively for Vulkan — no other graphics APIs are supported
 ### Bundled submodules
 The following dependencies are included as git submodules and must be checked out when cloning:
 
-- [acbt](https://github.com/wusikijeronii/acbt)
-- [acul](https://github.com/wusikijeronii/acul)
-- [agrb](https://github.com/wusikijeronii/agrb) - Optional
+- [acbt](https://repos.wusikijeronii.me/acbt)
+- [acul](https://repos.wusikijeronii.me/acul)
+- [agrb](https://repos.wusikijeronii.me/agrb) - Optional
 
 ### Supported OS:
 - Linux
