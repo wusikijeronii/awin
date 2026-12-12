@@ -11,7 +11,7 @@
 
 namespace awin::integration
 {
-    void CreateCtx::assign_instance_extensions(const acul::set<acul::string> &ext, acul::vector<const char *> &dst)
+    void create_context::assign_instance_extensions(const acul::set<acul::string> &ext, acul::vector<const char *> &dst)
     {
         dst.push_back(vk::KHRSurfaceExtensionName);
 #ifdef _WIN32
@@ -33,8 +33,7 @@ namespace awin::integration
     #endif
         }
     #ifdef VK_USE_PLATFORM_WAYLAND_KHR
-        else if (backend == AWIN_BACKEND_WAYLAND)
-            dst.push_back(vk::KHRWaylandSurfaceExtensionName);
+        else if (backend == AWIN_BACKEND_WAYLAND) dst.push_back(vk::KHRWaylandSurfaceExtensionName);
     #endif
 #endif
     }
@@ -68,8 +67,8 @@ namespace awin::integration
     #endif
 #endif
 
-    vk::Result CreateCtx::create_surface(vk::Instance &instance, vk::SurfaceKHR &surface,
-                                         vk::DispatchLoaderDynamic &loader)
+    vk::Result create_context::create_surface(vk::Instance &instance, vk::SurfaceKHR &surface,
+                                              vk::DispatchLoaderDynamic &loader)
     {
         try
         {

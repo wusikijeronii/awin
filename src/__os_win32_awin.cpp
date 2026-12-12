@@ -10,26 +10,26 @@
 
 namespace awin
 {
-    struct Cursor::Platform
+    struct cursor::platform
     {
         HCURSOR cursor = NULL;
     };
 
-    void Cursor::destroy()
+    void cursor::destroy()
     {
-        acul::mem_allocator<Platform>::deallocate(_pd);
+        acul::mem_allocator<platform>::deallocate(_pd);
         _pd = nullptr;
     }
 
-    bool Cursor::valid() const { return _pd->cursor != NULL; }
+    bool cursor::valid() const { return _pd->cursor != NULL; }
 
     namespace platform
     {
-        bool poll_monitors(acul::vector<Monitor> &result);
+        bool poll_monitors(acul::vector<monitor> &result);
 
-        Context ctx;
+        context ctx;
 
-        struct Win32WindowData final : WindowData
+        struct win32_window_data final : window_data
         {
             acul::u16string title;
             DWORD style;
@@ -46,25 +46,25 @@ namespace awin
             u8 resize_flags{0};
         };
 
-        DWORD get_window_style(WindowFlags flags)
+        DWORD get_window_style(window_flags flags)
         {
             DWORD style = WS_CLIPSIBLINGS | WS_CLIPCHILDREN;
-            const bool decorated = flags & WindowFlagBits::decorated;
-            const bool undecorated_resizable = !decorated && (flags & WindowFlagBits::resizable);
-            if ((flags & WindowFlagBits::fullscreen) || (!decorated && !undecorated_resizable)) style |= WS_POPUP;
-            if (decorated || (flags & (WindowFlagBits::minimize_box | WindowFlagBits::maximize_box)))
+            const bool decorated = flags & window_flags::decorated;
+            const bool undecorated_resizable = !decorated && (flags & window_flags::resizable);
+            if ((flags & window_flags::fullscreen) || (!decorated && !undecorated_resizable)) style |= WS_POPUP;
+            if (decorated || (flags & (window_flags::minimize_box | window_flags::maximize_box)))
                 style |= WS_SYSMENU;
-            if (flags & WindowFlagBits::minimize_box) style |= WS_MINIMIZEBOX;
-            if (flags & WindowFlagBits::maximize_box) style |= WS_MAXIMIZEBOX;
-            if (flags & WindowFlagBits::resizable) style |= WS_THICKFRAME;
+            if (flags & window_flags::minimize_box) style |= WS_MINIMIZEBOX;
+            if (flags & window_flags::maximize_box) style |= WS_MAXIMIZEBOX;
+            if (flags & window_flags::resizable) style |= WS_THICKFRAME;
             if (decorated) style |= WS_CAPTION;
             return style;
         }
 
-        static bool is_borderless_resizable(const Win32WindowData *window)
+        static bool is_borderless_resizable(const win32_window_data *window)
         {
-            return window && !(window->flags & WindowFlagBits::decorated) &&
-                   (window->flags & WindowFlagBits::resizable) && !(window->flags & WindowFlagBits::fullscreen);
+            return window && !(window->flags & window_flags::decorated) &&
+                   (window->flags & window_flags::resizable) && !(window->flags & window_flags::fullscreen);
         }
 
         static acul::ipoint32 get_resize_frame(HWND hwnd)
@@ -86,11 +86,11 @@ namespace awin
         }
 
         static acul::ipoint32 client_to_window_dimensions(i32 width, i32 height, DWORD style, DWORD ex_style,
-                                                          WindowFlags flags)
+                                                          window_flags flags)
         {
-            if (width == CW_USEDEFAULT || height == CW_USEDEFAULT || (flags & WindowFlagBits::fullscreen))
+            if (width == CW_USEDEFAULT || height == CW_USEDEFAULT || (flags & window_flags::fullscreen))
                 return {width, height};
-            if (!(flags & WindowFlagBits::decorated) && (flags & WindowFlagBits::resizable)) return {width, height};
+            if (!(flags & window_flags::decorated) && (flags & window_flags::resizable)) return {width, height};
 
             RECT rect{0, 0, width, height};
             const UINT dpi = GetDpiForSystem();
@@ -99,7 +99,7 @@ namespace awin
             return {rect.right - rect.left, rect.bottom - rect.top};
         }
 
-        static LRESULT hit_test_borderless_resize(HWND hwnd, const Win32WindowData *window, LPARAM lParam)
+        static LRESULT hit_test_borderless_resize(HWND hwnd, const win32_window_data *window, LPARAM lParam)
         {
             if (!is_borderless_resizable(window) || IsZoomed(hwnd)) return HTCLIENT;
 
@@ -125,21 +125,21 @@ namespace awin
             return HTCLIENT;
         }
 
-        static io::KeyMode get_key_mods()
+        static io::key_mode get_key_mods()
         {
-            io::KeyMode mods;
-            if (GetKeyState(VK_SHIFT) & 0x8000) mods |= io::KeyModeBits::shift;
-            if (GetKeyState(VK_CONTROL) & 0x8000) mods |= io::KeyModeBits::control;
-            if (GetKeyState(VK_MENU) & 0x8000) mods |= io::KeyModeBits::alt;
-            if ((GetKeyState(VK_LWIN) | GetKeyState(VK_RWIN)) & 0x8000) mods |= io::KeyModeBits::super;
-            if (GetKeyState(VK_CAPITAL) & 1) mods |= io::KeyModeBits::caps_lock;
-            if (GetKeyState(VK_NUMLOCK) & 1) mods |= io::KeyModeBits::num_lock;
+            io::key_mode mods;
+            if (GetKeyState(VK_SHIFT) & 0x8000) mods |= io::key_mode::shift;
+            if (GetKeyState(VK_CONTROL) & 0x8000) mods |= io::key_mode::control;
+            if (GetKeyState(VK_MENU) & 0x8000) mods |= io::key_mode::alt;
+            if ((GetKeyState(VK_LWIN) | GetKeyState(VK_RWIN)) & 0x8000) mods |= io::key_mode::super;
+            if (GetKeyState(VK_CAPITAL) & 1) mods |= io::key_mode::caps_lock;
+            if (GetKeyState(VK_NUMLOCK) & 1) mods |= io::key_mode::num_lock;
             return mods;
         }
 
         static void update_primary_screen_cache()
         {
-            const Monitor *monitor = get_primary_monitor();
+            const monitor *monitor = get_primary_monitor();
             if (monitor)
             {
                 ctx.screen.x = monitor->dimensions.x;
@@ -152,18 +152,18 @@ namespace awin
             }
         }
 
-        static const Monitor *find_monitor_by_position(acul::ipoint32 position)
+        static const monitor *find_monitor_by_position(acul::ipoint32 position)
         {
             for (const auto &monitor : get_monitors())
                 if (monitor.position == position) return &monitor;
             return get_primary_monitor();
         }
 
-        static void update_window_monitor_if_needed(Win32WindowData *window)
+        static void update_window_monitor_if_needed(win32_window_data *window)
         {
             if (!window) return;
-            if (window->active_monitor &&
-                (IsZoomed(window->hwnd) || (window->flags & (WindowFlagBits::maximized | WindowFlagBits::fullscreen))))
+            if (window->active_monitor && (IsZoomed(window->hwnd) || (window->flags & (window_flags::maximized |
+                                                                                       window_flags::fullscreen))))
                 return;
 
             HMONITOR hmonitor = MonitorFromWindow(window->hwnd, MONITOR_DEFAULTTONEAREST);
@@ -180,7 +180,7 @@ namespace awin
 
         static BOOL CALLBACK refresh_window_monitor_callback(HWND hwnd, LPARAM)
         {
-            auto *window = reinterpret_cast<Win32WindowData *>(GetPropW(hwnd, L"AWIN"));
+            auto *window = reinterpret_cast<win32_window_data *>(GetPropW(hwnd, L"AWIN"));
             if (!window) return TRUE;
             window->active_monitor = nullptr;
             update_window_monitor_if_needed(window);
@@ -189,7 +189,7 @@ namespace awin
 
         static void refresh_all_window_monitors() { EnumWindows(refresh_window_monitor_callback, 0); }
 
-        static bool fill_window_background(Win32WindowData *window, HDC hdc, const RECT &rect)
+        static bool fill_window_background(win32_window_data *window, HDC hdc, const RECT &rect)
         {
             if (!window || !window->has_background_hint || !hdc) return false;
             HBRUSH brush = CreateSolidBrush(window->background_color);
@@ -198,12 +198,12 @@ namespace awin
             return true;
         }
 
-        void on_focus_kill(Win32WindowData *wd)
+        void on_focus_kill(win32_window_data *wd)
         {
             if (!wd) return;
-            set_window_state_flag(wd->state_flags, WindowStateFlagBits::focused, false);
-            set_window_state_flag(wd->state_flags, WindowStateFlagBits::accepts_surface_update, false);
-            acul::events::dispatch_event_group<FocusEvent>(g_env->events.focus, wd->owner, false);
+            set_window_state_flag(wd->state_flags, window_state_flags::focused, false);
+            set_window_state_flag(wd->state_flags, window_state_flags::accepts_surface_update, false);
+            acul::events::dispatch_event_group<focus_event>(g_env->events.focus, wd->owner, false);
             if (!wd->raw_input) return;
             const RAWINPUTDEVICE rid = {0x01, 0x02, RIDEV_REMOVE, NULL};
             if (!RegisterRawInputDevices(&rid, 1, sizeof(rid)))
@@ -213,19 +213,19 @@ namespace awin
 
         LRESULT CALLBACK wnd_proc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
         {
-            auto *window = (Win32WindowData *)GetPropW(hwnd, L"AWIN");
+            auto *window = (win32_window_data *)GetPropW(hwnd, L"AWIN");
             auto &events = g_env->events;
             switch (uMsg)
             {
                 case WM_CREATE:
                 {
                     CREATESTRUCT *create_struct = reinterpret_cast<CREATESTRUCT *>(lParam);
-                    window = reinterpret_cast<Win32WindowData *>(create_struct->lpCreateParams);
+                    window = reinterpret_cast<win32_window_data *>(create_struct->lpCreateParams);
                     if (!window) break;
                     SetPropW(hwnd, L"AWIN", reinterpret_cast<HANDLE>(window));
                     ctx.dpi = GetDpiForWindow(hwnd);
                     update_primary_screen_cache();
-                    if (window->flags & WindowFlagBits::fullscreen)
+                    if (window->flags & window_flags::fullscreen)
                     {
                         SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, ctx.screen.x, ctx.screen.y, SWP_SHOWWINDOW);
                         return 0;
@@ -243,7 +243,7 @@ namespace awin
                 {
                     EnableNonClientDpiScaling(hwnd);
                     CREATESTRUCT *create_struct = reinterpret_cast<CREATESTRUCT *>(lParam);
-                    window = reinterpret_cast<Win32WindowData *>(create_struct->lpCreateParams);
+                    window = reinterpret_cast<win32_window_data *>(create_struct->lpCreateParams);
                     if (window)
                     {
                         window->hwnd = hwnd;
@@ -286,45 +286,45 @@ namespace awin
                 case WM_MBUTTONUP:
                 case WM_XBUTTONUP:
                 {
-                    io::MouseKey button;
-                    io::KeyPressState action;
+                    io::mouse_key button;
+                    io::key_press_state action;
                     switch (uMsg)
                     {
                         case WM_LBUTTONDOWN:
-                            button = io::MouseKey::left;
-                            action = io::KeyPressState::press;
+                            button = io::mouse_key::left;
+                            action = io::key_press_state::press;
                             break;
                         case WM_LBUTTONUP:
-                            button = io::MouseKey::left;
-                            action = io::KeyPressState::release;
+                            button = io::mouse_key::left;
+                            action = io::key_press_state::release;
                             break;
                         case WM_RBUTTONDOWN:
-                            button = io::MouseKey::right;
-                            action = io::KeyPressState::press;
+                            button = io::mouse_key::right;
+                            action = io::key_press_state::press;
                             break;
                         case WM_RBUTTONUP:
-                            button = io::MouseKey::right;
-                            action = io::KeyPressState::release;
+                            button = io::mouse_key::right;
+                            action = io::key_press_state::release;
                             break;
                         case WM_MBUTTONDOWN:
-                            button = io::MouseKey::middle;
-                            action = io::KeyPressState::press;
+                            button = io::mouse_key::middle;
+                            action = io::key_press_state::press;
                             break;
                         case WM_MBUTTONUP:
-                            button = io::MouseKey::middle;
-                            action = io::KeyPressState::release;
+                            button = io::mouse_key::middle;
+                            action = io::key_press_state::release;
                             break;
                         default:
-                            button = io::MouseKey::unknown;
-                            action = io::KeyPressState::release;
+                            button = io::mouse_key::unknown;
+                            action = io::key_press_state::release;
                             break;
                     };
 
                     // Keep receiving button-release even when pointer leaves the window.
                     // Do not interfere with hidden-cursor capture mode.
-                    if (!(window->state_flags & WindowStateFlagBits::cursor_hidden))
+                    if (!(window->state_flags & window_state_flags::cursor_hidden))
                     {
-                        if (action == io::KeyPressState::press)
+                        if (action == io::key_press_state::press)
                         {
                             if (GetCapture() != hwnd) SetCapture(hwnd);
                         }
@@ -336,8 +336,8 @@ namespace awin
                         }
                     }
 
-                    acul::events::dispatch_event_group<awin::MouseClickEvent>(events.mouse_click, window->owner, button,
-                                                                              action);
+                    acul::events::dispatch_event_group<awin::mouse_click_event>(events.mouse_click, window->owner,
+                                                                                button, action);
                     break;
                 }
                 case WM_WINDOWPOSCHANGED:
@@ -350,9 +350,9 @@ namespace awin
                 }
                 case WM_SETFOCUS:
                 {
-                    set_window_state_flag(window->state_flags, WindowStateFlagBits::focused, true);
-                    set_window_state_flag(window->state_flags, WindowStateFlagBits::accepts_surface_update, true);
-                    acul::events::dispatch_event_group<FocusEvent>(events.focus, window->owner, true);
+                    set_window_state_flag(window->state_flags, window_state_flags::focused, true);
+                    set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update, true);
+                    acul::events::dispatch_event_group<focus_event>(events.focus, window->owner, true);
                     const RAWINPUTDEVICE rid = {0x01, 0x02, RIDEV_INPUTSINK, hwnd};
                     if (!RegisterRawInputDevices(&rid, 1, sizeof(rid)))
                         AWIN_LOG_ERROR("failed to register raw input device. Error code: %lu", GetLastError());
@@ -372,11 +372,11 @@ namespace awin
                         {
                             u32 codepoint = (((window->high_surrogate - 0xD800) << 10) | (wParam - 0xDC00)) + 0x10000;
                             window->high_surrogate = 0;
-                            acul::events::dispatch_event_group<CharInputEvent>(events.char_input, window->owner,
-                                                                               codepoint);
+                            acul::events::dispatch_event_group<char_input_event>(events.char_input, window->owner,
+                                                                                 codepoint);
                         }
                     }
-                    else acul::events::dispatch_event_group<CharInputEvent>(events.char_input, window->owner, wParam);
+                    else acul::events::dispatch_event_group<char_input_event>(events.char_input, window->owner, wParam);
 
                     if (uMsg == WM_SYSCHAR) break;
                     return 0;
@@ -386,12 +386,12 @@ namespace awin
                 {
                     if (wParam == UNICODE_NOCHAR)
                     {
-                        // WM_UNICHAR is not sent by Windows, but is sent by some
+                        // WM_UNICHAR is not sent by windows, but is sent by some
                         // third-party input method engine
                         // Returning TRUE here announces support for this message
                         return TRUE;
                     }
-                    acul::events::dispatch_event_group<CharInputEvent>(events.char_input, window->owner, wParam);
+                    acul::events::dispatch_event_group<char_input_event>(events.char_input, window->owner, wParam);
                     return 0;
                 }
                 case WM_SYSCOMMAND:
@@ -401,7 +401,7 @@ namespace awin
                         case SC_SCREENSAVE:
                         case SC_MONITORPOWER:
                         {
-                            if (window->flags & WindowFlagBits::fullscreen) return 0;
+                            if (window->flags & window_flags::fullscreen) return 0;
                             else break;
                         }
                     }
@@ -413,29 +413,29 @@ namespace awin
                 case WM_SYSKEYUP:
                 {
                     const auto action =
-                        (HIWORD(lParam) & KF_UP) ? io::KeyPressState::release : io::KeyPressState::press;
+                        (HIWORD(lParam) & KF_UP) ? io::key_press_state::release : io::key_press_state::press;
                     const auto mods = get_key_mods();
-                    io::Key key = io::Key::unknown;
+                    io::key key = io::key::unknown;
                     switch (wParam)
                     {
                         case VK_MENU:
-                            key = (HIWORD(lParam) & KF_EXTENDED) ? io::Key::ralt : io::Key::lalt;
+                            key = (HIWORD(lParam) & KF_EXTENDED) ? io::key::ralt : io::key::lalt;
                             break;
                         case VK_SHIFT:
                         {
-                            if (action == io::KeyPressState::release)
+                            if (action == io::key_press_state::release)
                             {
                                 // HACK: Release both Shift keys on Shift up event, as when both
                                 //       are pressed the first release does not dispatch any event
-                                input_key(window, io::Key::lshift, action, mods);
-                                input_key(window, io::Key::rshift, action, mods);
+                                input_key(window, io::key::lshift, action, mods);
+                                input_key(window, io::key::rshift, action, mods);
                             }
-                            else key = (HIWORD(lParam) & KF_EXTENDED) ? io::Key::rshift : io::Key::lshift;
+                            else key = (HIWORD(lParam) & KF_EXTENDED) ? io::key::rshift : io::key::lshift;
                             break;
                         }
                         case VK_CONTROL:
                         {
-                            if (HIWORD(lParam) & KF_EXTENDED) key = io::Key::rcontrol;
+                            if (HIWORD(lParam) & KF_EXTENDED) key = io::key::rcontrol;
                             else
                             {
                                 // NOTE: Alt Gr sends Left Ctrl followed by Right Alt
@@ -457,7 +457,7 @@ namespace awin
                                 }
 
                                 // This is a regular Left Ctrl message
-                                key = io::Key::lcontrol;
+                                key = io::key::lcontrol;
                             }
                             break;
                         }
@@ -467,8 +467,8 @@ namespace awin
                             break;
                         case VK_SNAPSHOT:
                             // HACK: Key down is not reported for the Print Screen key
-                            input_key(window, key, io::KeyPressState::press, mods);
-                            input_key(window, key, io::KeyPressState::release, mods);
+                            input_key(window, key, io::key_press_state::press, mods);
+                            input_key(window, key, io::key_press_state::release, mods);
                             break;
                         default:
                         {
@@ -477,7 +477,7 @@ namespace awin
                         }
                     }
 
-                    if (key != io::Key::unknown) input_key(window, key, action, mods);
+                    if (key != io::key::unknown) input_key(window, key, action, mods);
                     // Prevent Alt to call Menu Behavior
                     if (wParam == VK_MENU) return 0;
                     break;
@@ -493,67 +493,67 @@ namespace awin
                         tme.hwndTrack = window->hwnd;
                         TrackMouseEvent(&tme);
                         window->cursor_tracked = true;
-                        acul::events::dispatch_event_group<MouseEnterEvent>(events.mouse_enter, window->owner, true);
+                        acul::events::dispatch_event_group<mouse_enter_event>(events.mouse_enter, window->owner, true);
                     }
-                    acul::events::dispatch_event_group<PosEvent>(
+                    acul::events::dispatch_event_group<pos_event>(
                         events.mouse_move, event_id::mouse_move, window->owner,
                         acul::ipoint32(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
                     return 0;
                 }
                 case WM_MOUSELEAVE:
                     window->cursor_tracked = false;
-                    acul::events::dispatch_event_group<MouseEnterEvent>(events.mouse_enter, window->owner, false);
+                    acul::events::dispatch_event_group<mouse_enter_event>(events.mouse_enter, window->owner, false);
                     return 0;
                 case WM_MOUSEWHEEL:
-                    acul::events::dispatch_event_group<ScrollEvent>(events.scroll, window->owner, 0,
-                                                                    (SHORT)HIWORD(wParam) / (f64)WHEEL_DELTA);
+                    acul::events::dispatch_event_group<scroll_event>(events.scroll, window->owner, 0,
+                                                                     (SHORT)HIWORD(wParam) / (f64)WHEEL_DELTA);
                     return 0;
                 case WM_MOUSEHWHEEL:
                 {
-                    // This message is only sent on Windows Vista and later
+                    // This message is only sent on windows Vista and later
                     // NOTE: The X-axis is inverted for consistency with macOS and X11
-                    acul::events::dispatch_event_group<ScrollEvent>(events.scroll, window->owner,
-                                                                    -((SHORT)HIWORD(wParam) / (f64)WHEEL_DELTA), 0);
+                    acul::events::dispatch_event_group<scroll_event>(events.scroll, window->owner,
+                                                                     -((SHORT)HIWORD(wParam) / (f64)WHEEL_DELTA), 0);
                     return 0;
                 }
                 case WM_SIZE:
                 {
                     acul::ipoint32 dimenstions(LOWORD(lParam), HIWORD(lParam));
-                    if (!(window->flags & WindowFlagBits::hidden))
+                    if (!(window->flags & window_flags::hidden))
                     {
                         bool want_min = (wParam == SIZE_MINIMIZED);
                         bool want_max = (wParam == SIZE_MAXIMIZED);
-                        if ((window->flags & WindowFlagBits::minimized) != want_min)
+                        if ((window->flags & window_flags::minimized) != want_min)
                         {
                             if (want_min)
                             {
-                                window->flags |= WindowFlagBits::minimized;
+                                window->flags |= window_flags::minimized;
                                 dimenstions = {0, 0};
                             }
-                            else window->flags &= ~WindowFlagBits::minimized;
-                            acul::events::dispatch_event_group<StateEvent>(events.minimize, event_id::minimize,
-                                                                           window->owner, want_min);
+                            else window->flags &= ~window_flags::minimized;
+                            acul::events::dispatch_event_group<state_event>(events.minimize, event_id::minimize,
+                                                                            window->owner, want_min);
                         }
-                        if ((window->flags & WindowFlagBits::maximized) != want_max)
+                        if ((window->flags & window_flags::maximized) != want_max)
                         {
-                            if (want_max) window->flags |= WindowFlagBits::maximized;
-                            else window->flags &= ~WindowFlagBits::maximized;
-                            acul::events::dispatch_event_group<StateEvent>(events.maximize, event_id::maximize,
-                                                                           window->owner, want_max);
+                            if (want_max) window->flags |= window_flags::maximized;
+                            else window->flags &= ~window_flags::maximized;
+                            acul::events::dispatch_event_group<state_event>(events.maximize, event_id::maximize,
+                                                                            window->owner, want_max);
                         }
                     }
                     if (dimenstions != window->dimenstions)
                     {
                         window->dimenstions = dimenstions;
-                        ResizeFlags resize_flags{window->resize_flags};
-                        if (resize_flags & ResizeFlagBits::repeat_begin)
+                        resize_flags resize_flags{window->resize_flags};
+                        if (resize_flags & resize_flags::repeat_begin)
                         {
-                            resize_flags |= ResizeFlagBits::repeat;
-                            set_window_state_flag(window->state_flags, WindowStateFlagBits::active_resizing, true);
+                            resize_flags |= resize_flags::repeat;
+                            set_window_state_flag(window->state_flags, window_state_flags::active_resizing, true);
                         }
-                        acul::events::dispatch_event_group<ResizeEvent>(events.resize, window->owner, dimenstions,
-                                                                        resize_flags);
-                        window->resize_flags &= ~ResizeFlagBits::repeat_begin;
+                        acul::events::dispatch_event_group<resize_event>(events.resize, window->owner, dimenstions,
+                                                                         resize_flags);
+                        window->resize_flags &= ~resize_flags::repeat_begin;
                         update_window_monitor_if_needed(window);
                     }
                     return 0;
@@ -561,25 +561,26 @@ namespace awin
                 case WM_ENTERSIZEMOVE:
                     if (window)
                     {
-                        window->resize_flags |= ResizeFlagBits::repeat | ResizeFlagBits::repeat_begin;
-                        set_window_state_flag(window->state_flags, WindowStateFlagBits::accepts_surface_update, false);
+                        window->resize_flags |= resize_flags::repeat | resize_flags::repeat_begin;
+                        set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update,
+                                              false);
                     }
                     break;
                 case WM_EXITSIZEMOVE:
                     if (window)
                     {
-                        acul::events::dispatch_event_group<ResizeEvent>(
+                        acul::events::dispatch_event_group<resize_event>(
                             events.resize, window->owner, window->dimenstions,
-                            ResizeFlagBits::repeat | ResizeFlagBits::repeat_end);
-                        window->resize_flags = ResizeFlagBits::none;
-                        set_window_state_flag(window->state_flags, WindowStateFlagBits::active_resizing, false);
-                        set_window_state_flag(window->state_flags, WindowStateFlagBits::accepts_surface_update,
-                                              window->state_flags & WindowStateFlagBits::focused);
+                            resize_flags::repeat | resize_flags::repeat_end);
+                        window->resize_flags = resize_flags::none;
+                        set_window_state_flag(window->state_flags, window_state_flags::active_resizing, false);
+                        set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update,
+                                              window->state_flags & window_state_flags::focused);
                     }
                     break;
                 case WM_MOVE:
                     update_window_monitor_if_needed(window);
-                    acul::events::dispatch_event_group<PosEvent>(
+                    acul::events::dispatch_event_group<pos_event>(
                         events.move, event_id::move, window->owner,
                         acul::ipoint32(GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)));
                     break;
@@ -596,8 +597,8 @@ namespace awin
                     ctx.dpi = LOWORD(wParam);
                     const float xscale = LOWORD(wParam) / 96.0f;
                     const float yscale = HIWORD(wParam) / 96.0f;
-                    acul::events::dispatch_event_group<DpiChangedEvent>(events.dpi_changed, window->owner, xscale,
-                                                                        yscale);
+                    acul::events::dispatch_event_group<dpi_change_event>(events.dpi_changed, window->owner, xscale,
+                                                                         yscale);
                     break;
                 }
                 case WM_DISPLAYCHANGE:
@@ -649,13 +650,13 @@ namespace awin
                     if (raw->header.dwType == RIM_TYPEMOUSE)
                     {
                         acul::ipoint32 delta{raw->data.mouse.lLastX, raw->data.mouse.lLastY};
-                        acul::events::dispatch_event_group<PosEvent>(events.mouse_move_delta,
-                                                                     event_id::mouse_move_delta, window->owner, delta);
+                        acul::events::dispatch_event_group<pos_event>(events.mouse_move_delta,
+                                                                      event_id::mouse_move_delta, window->owner, delta);
                     }
                     return 0;
                 }
                 case WM_CLOSE:
-                    set_window_state_flag(window->state_flags, WindowStateFlagBits::ready_to_close, true);
+                    set_window_state_flag(window->state_flags, window_state_flags::ready_to_close, true);
                     return TRUE;
                 case WM_DESTROY:
                     PostQuitMessage(0);
@@ -721,15 +722,15 @@ namespace awin
         }
     } // namespace platform
 
-    Window::Window(const acul::string &title, i32 width, i32 height, WindowFlags flags)
-        : _data(acul::alloc<platform::Win32WindowData>())
+    window::window(const acul::string &title, i32 width, i32 height, window_flags flags)
+        : _data(acul::alloc<platform::win32_window_data>())
     {
-        auto *wd = (platform::Win32WindowData *)_data;
+        auto *wd = (platform::win32_window_data *)_data;
         wd->owner = this;
         wd->title = acul::utf8_to_utf16(title);
         wd->dimenstions = {width == -1 ? CW_USEDEFAULT : width, height == -1 ? CW_USEDEFAULT : height};
         wd->flags = flags;
-        ColorHint next_window_background{};
+        color_hint next_window_background{};
         const bool has_next_window_background = platform::consume_next_window_hints(next_window_background);
 
         wd->style = platform::get_window_style(flags);
@@ -748,19 +749,19 @@ namespace awin
                                    window_dimensions.y, nullptr, nullptr, platform::ctx.instance, (LPVOID)wd);
 
         if (!wd->hwnd) throw acul::runtime_error("Failed to create window");
-        if (!(flags & WindowFlagBits::hidden))
+        if (!(flags & window_flags::hidden))
         {
-            if (flags & WindowFlagBits::minimized) ShowWindow(wd->hwnd, SW_MINIMIZE);
-            else if (flags & WindowFlagBits::maximized) ShowWindow(wd->hwnd, SW_MAXIMIZE);
+            if (flags & window_flags::minimized) ShowWindow(wd->hwnd, SW_MINIMIZE);
+            else if (flags & window_flags::maximized) ShowWindow(wd->hwnd, SW_MAXIMIZE);
             else ShowWindow(wd->hwnd, SW_SHOWNORMAL);
         }
         AWIN_LOG_INFO("created window descriptor");
     }
 
-    void Window::destroy()
+    void window::destroy()
     {
         if (!_data) return;
-        auto *wd = (platform::Win32WindowData *)_data;
+        auto *wd = (platform::win32_window_data *)_data;
         if (wd->raw_input_data)
         {
             acul::release(wd->raw_input_data);
@@ -780,107 +781,107 @@ namespace awin
         _data = nullptr;
     }
 
-    void Window::show_window()
+    void window::show_window()
     {
         if (!hidden()) return;
-        auto *wd = (platform::Win32WindowData *)_data;
+        auto *wd = (platform::win32_window_data *)_data;
         WINDOWPLACEMENT placement = {sizeof(WINDOWPLACEMENT)};
         GetWindowPlacement(wd->hwnd, &placement);
-        placement.showCmd = wd->flags & WindowFlagBits::maximized ? SW_SHOWMAXIMIZED : SW_NORMAL;
+        placement.showCmd = wd->flags & window_flags::maximized ? SW_SHOWMAXIMIZED : SW_NORMAL;
         SetWindowPlacement(wd->hwnd, &placement);
-        wd->flags &= ~WindowFlagBits::hidden;
+        wd->flags &= ~window_flags::hidden;
     }
 
-    void Window::hide_window()
+    void window::hide_window()
     {
         if (hidden()) return;
-        auto *wd = (platform::Win32WindowData *)_data;
+        auto *wd = (platform::win32_window_data *)_data;
         ShowWindow(wd->hwnd, SW_HIDE);
-        wd->flags |= WindowFlagBits::hidden;
+        wd->flags |= window_flags::hidden;
     }
 
-    acul::string Window::title() const
+    acul::string window::title() const
     {
-        auto *wd = (platform::Win32WindowData *)_data;
+        auto *wd = (platform::win32_window_data *)_data;
         return acul::utf16_to_utf8(wd->title);
     }
 
-    void Window::title(const acul::string &title)
+    void window::title(const acul::string &title)
     {
-        auto *wd = (platform::Win32WindowData *)_data;
+        auto *wd = (platform::win32_window_data *)_data;
         wd->title = acul::utf8_to_utf16(title);
         SetWindowTextW(wd->hwnd, (LPCWSTR)wd->title.c_str());
     }
 
-    void Window::enable_fullscreen()
+    void window::enable_fullscreen()
     {
-        auto *wd = (platform::Win32WindowData *)_data;
-        wd->flags |= WindowFlagBits::fullscreen;
+        auto *wd = (platform::win32_window_data *)_data;
+        wd->flags |= window_flags::fullscreen;
         SetWindowLongPtr(wd->hwnd, GWL_STYLE, WS_VISIBLE | WS_POPUP);
         SetWindowPos(wd->hwnd, HWND_NOTOPMOST, 0, 0, platform::ctx.screen.x, platform::ctx.screen.y, SWP_SHOWWINDOW);
     }
 
-    void Window::disable_fullscreen()
+    void window::disable_fullscreen()
     {
-        auto *wd = (platform::Win32WindowData *)_data;
-        wd->flags &= ~WindowFlagBits::fullscreen;
+        auto *wd = (platform::win32_window_data *)_data;
+        wd->flags &= ~window_flags::fullscreen;
         SetWindowLongPtr(wd->hwnd, GWL_STYLE, wd->style);
         SetWindowPos(wd->hwnd, HWND_NOTOPMOST, 0, 0, wd->dimenstions.x, wd->dimenstions.y, SWP_SHOWWINDOW);
     }
 
-    acul::ipoint32 Window::cursor_position() const
+    acul::ipoint32 window::cursor_position() const
     {
         POINT pos;
         if (GetCursorPos(&pos))
         {
-            auto *wd = (platform::Win32WindowData *)_data;
+            auto *wd = (platform::win32_window_data *)_data;
             ScreenToClient(wd->hwnd, &pos);
             return {pos.x, pos.y};
         }
         return {};
     }
 
-    void Window::cursor_position(acul::ipoint32 position)
+    void window::cursor_position(acul::ipoint32 position)
     {
-        auto *wd = (platform::Win32WindowData *)_data;
+        auto *wd = (platform::win32_window_data *)_data;
         POINT pos = {position.x, position.y};
         ClientToScreen(wd->hwnd, &pos);
         SetCursorPos(pos.x, pos.y);
     }
 
-    void Window::show_cursor()
+    void window::show_cursor()
     {
-        auto *wd = (platform::Win32WindowData *)_data;
-        if (!(wd->state_flags & WindowStateFlagBits::cursor_hidden)) return;
+        auto *wd = (platform::win32_window_data *)_data;
+        if (!(wd->state_flags & window_state_flags::cursor_hidden)) return;
         cursor_position(wd->saved_cursor_pos);
         ReleaseCapture();
         ShowCursor(TRUE);
-        set_window_state_flag(wd->state_flags, WindowStateFlagBits::cursor_hidden, false);
+        set_window_state_flag(wd->state_flags, window_state_flags::cursor_hidden, false);
     }
 
-    void Window::hide_cursor()
+    void window::hide_cursor()
     {
-        auto *wd = (platform::Win32WindowData *)_data;
-        if (wd->state_flags & WindowStateFlagBits::cursor_hidden) return;
+        auto *wd = (platform::win32_window_data *)_data;
+        if (wd->state_flags & window_state_flags::cursor_hidden) return;
         wd->saved_cursor_pos = cursor_position();
         SetCapture(wd->hwnd);
         ShowCursor(FALSE);
         ClipCursor(NULL);
-        set_window_state_flag(wd->state_flags, WindowStateFlagBits::cursor_hidden, true);
+        set_window_state_flag(wd->state_flags, window_state_flags::cursor_hidden, true);
     }
 
-    acul::ipoint32 Window::position() const
+    acul::ipoint32 window::position() const
     {
         RECT rect;
-        auto *wd = (platform::Win32WindowData *)_data;
+        auto *wd = (platform::win32_window_data *)_data;
         if (GetWindowRect(wd->hwnd, &rect)) return {rect.left, rect.top};
         else return {0, 0};
     }
 
-    void Window::position(acul::ipoint32 position)
+    void window::position(acul::ipoint32 position)
     {
         WINDOWPLACEMENT wp = {sizeof(WINDOWPLACEMENT)};
-        auto *wd = (platform::Win32WindowData *)_data;
+        auto *wd = (platform::win32_window_data *)_data;
         GetWindowPlacement(wd->hwnd, &wp);
 
         RECT rect{};
@@ -894,13 +895,13 @@ namespace awin
         SetWindowPlacement(wd->hwnd, &wp);
     }
 
-    void Window::center_window()
+    void window::center_window()
     {
         RECT work_area = {};
         SystemParametersInfo(SPI_GETWORKAREA, 0, &work_area, 0);
 
         RECT window_rect;
-        auto *wd = (platform::Win32WindowData *)_data;
+        auto *wd = (platform::win32_window_data *)_data;
         GetWindowRect(wd->hwnd, &window_rect);
         acul::ipoint dimenstions{window_rect.right - window_rect.left, window_rect.bottom - window_rect.top};
         acul::ipoint screen{work_area.right - work_area.left, work_area.bottom - work_area.top};
@@ -911,17 +912,17 @@ namespace awin
         SetWindowPos(wd->hwnd, NULL, center.x, center.y, dimenstions.x, dimenstions.y, SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
-    void Window::update_resize_limit() {}; // No need
+    void window::update_resize_limit() {}; // No need
 
-    void Window::minimize()
+    void window::minimize()
     {
-        auto *wd = (platform::Win32WindowData *)_data;
+        auto *wd = (platform::win32_window_data *)_data;
         ShowWindow(wd->hwnd, SW_MINIMIZE);
     }
 
-    void Window::maximize()
+    void window::maximize()
     {
-        auto *wd = (platform::Win32WindowData *)_data;
+        auto *wd = (platform::win32_window_data *)_data;
         ShowWindow(wd->hwnd, maximized() ? SW_RESTORE : SW_MAXIMIZE);
     }
 
@@ -957,18 +958,18 @@ namespace awin
 
     void push_empty_event() { PostThreadMessageW(platform::ctx.thread_id, WM_NULL, 0, 0); }
 
-    f32 get_dpi(const Window &) { return static_cast<f32>(platform::ctx.dpi) / 96.0f; }
+    f32 get_dpi(const window &) { return static_cast<f32>(platform::ctx.dpi) / 96.0f; }
 
-    acul::ipoint32 get_window_size(const Window &window)
+    acul::ipoint32 get_window_size(const window &window)
     {
         RECT area;
         GetClientRect(native_access::get_hwnd(window), &area);
         return {area.right, area.bottom};
     }
 
-    acul::ipoint32 get_window_size_origin(const Window &window)
+    acul::ipoint32 get_window_size_origin(const window &window)
     {
-        auto *wd = reinterpret_cast<platform::Win32WindowData *>(get_window_data(window));
+        auto *wd = reinterpret_cast<platform::win32_window_data *>(get_window_data(window));
         if (platform::is_borderless_resizable(wd))
         {
             RECT rect{};
@@ -977,13 +978,13 @@ namespace awin
         return get_window_size(window);
     }
 
-    acul::string get_clipboard_string(const Window &window)
+    acul::string get_clipboard_string(const window &window)
     {
         HANDLE object;
         int tries = 0;
 
         // NOTE: Retry clipboard opening a few times as some other application may have it
-        //       open and also the Windows Clipboard History reads it after each update
+        //       open and also the windows Clipboard History reads it after each update
         HWND hwnd = native_access::get_hwnd(window);
         while (!OpenClipboard(hwnd))
         {
@@ -1018,7 +1019,7 @@ namespace awin
         return platform::g_env->clipboard_data;
     }
 
-    void set_clipboard_string(const Window &window, const acul::string &text)
+    void set_clipboard_string(const window &window, const acul::string &text)
     {
         if (text.empty()) return;
         int tries = 0;
@@ -1041,7 +1042,7 @@ namespace awin
         GlobalUnlock(object);
 
         // NOTE: Retry clipboard opening a few times as some other application may have it
-        //       open and also the Windows Clipboard History reads it after each update
+        //       open and also the windows Clipboard History reads it after each update
         HWND hwnd = native_access::get_hwnd(window);
         while (!OpenClipboard(hwnd))
         {
@@ -1061,59 +1062,59 @@ namespace awin
         CloseClipboard();
     }
 
-    Cursor Cursor::create(Cursor::Type type)
+    cursor cursor::create(cursor::type type)
     {
-        Cursor::Platform *pd;
+        cursor::platform *pd;
         switch (type)
         {
-            case Type::arrow:
-                pd = acul::alloc<Cursor::Platform>(LoadCursor(NULL, IDC_ARROW));
+            case cursor::type::arrow:
+                pd = acul::alloc<cursor::platform>(LoadCursor(NULL, IDC_ARROW));
                 break;
-            case Type::ibeam:
-                pd = acul::alloc<Cursor::Platform>(LoadCursor(NULL, IDC_IBEAM));
+            case cursor::type::ibeam:
+                pd = acul::alloc<cursor::platform>(LoadCursor(NULL, IDC_IBEAM));
                 break;
-            case Type::crosshair:
-                pd = acul::alloc<Cursor::Platform>(LoadCursor(NULL, IDC_CROSS));
+            case cursor::type::crosshair:
+                pd = acul::alloc<cursor::platform>(LoadCursor(NULL, IDC_CROSS));
                 break;
-            case Type::hand:
-                pd = acul::alloc<Cursor::Platform>(LoadCursor(NULL, IDC_HAND));
+            case cursor::type::hand:
+                pd = acul::alloc<cursor::platform>(LoadCursor(NULL, IDC_HAND));
                 break;
-            case Type::resize_ew:
-                pd = acul::alloc<Cursor::Platform>(LoadCursor(NULL, IDC_SIZEWE));
+            case cursor::type::resize_ew:
+                pd = acul::alloc<cursor::platform>(LoadCursor(NULL, IDC_SIZEWE));
                 break;
-            case Type::resize_ns:
-                pd = acul::alloc<Cursor::Platform>(LoadCursor(NULL, IDC_SIZENS));
+            case cursor::type::resize_ns:
+                pd = acul::alloc<cursor::platform>(LoadCursor(NULL, IDC_SIZENS));
                 break;
-            case Type::resize_nesw:
-                pd = acul::alloc<Cursor::Platform>(LoadCursor(NULL, IDC_SIZENESW));
+            case cursor::type::resize_nesw:
+                pd = acul::alloc<cursor::platform>(LoadCursor(NULL, IDC_SIZENESW));
                 break;
-            case Type::resize_nwse:
-                pd = acul::alloc<Cursor::Platform>(LoadCursor(NULL, IDC_SIZENWSE));
+            case cursor::type::resize_nwse:
+                pd = acul::alloc<cursor::platform>(LoadCursor(NULL, IDC_SIZENWSE));
                 break;
-            case Type::resize_all:
-                pd = acul::alloc<Cursor::Platform>(LoadCursor(NULL, IDC_SIZEALL));
+            case cursor::type::resize_all:
+                pd = acul::alloc<cursor::platform>(LoadCursor(NULL, IDC_SIZEALL));
                 break;
-            case Type::not_allowed:
-                pd = acul::alloc<Cursor::Platform>(LoadCursor(NULL, IDC_NO));
+            case cursor::type::not_allowed:
+                pd = acul::alloc<cursor::platform>(LoadCursor(NULL, IDC_NO));
                 break;
             default:
                 pd = NULL;
                 break;
         }
-        return Cursor(pd);
+        return cursor(pd);
     }
 
-    void Cursor::assign(Window *window) { SetCursor(_pd->cursor); }
+    void cursor::assign(window *window) { SetCursor(_pd->cursor); }
 
-    HWND native_access::get_hwnd(const Window &window)
+    HWND native_access::get_hwnd(const window &window)
     {
-        auto *wd = (platform::Win32WindowData *)get_window_data(window);
+        auto *wd = (platform::win32_window_data *)get_window_data(window);
         return wd->hwnd;
     }
 
-    WindowFlags get_window_flags(const Window &window)
+    window_flags get_window_flags(const window &window)
     {
-        auto *wd = (platform::Win32WindowData *)get_window_data(window);
+        auto *wd = (platform::win32_window_data *)get_window_data(window);
         return wd->flags;
     }
 } // namespace awin

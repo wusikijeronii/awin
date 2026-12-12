@@ -7,18 +7,18 @@ namespace awin
 {
     namespace platform
     {
-        bool poll_monitors(acul::vector<Monitor> &result);
-        bool get_monitor_video_modes(const Monitor *monitor, acul::vector<VidMode> &result);
-        bool get_monitor_video_mode(const Monitor *monitor, VidMode &result);
+        bool poll_monitors(acul::vector<monitor> &result);
+        bool get_monitor_video_modes(const monitor *monitor, acul::vector<vid_mode> &result);
+        bool get_monitor_video_mode(const monitor *monitor, vid_mode &result);
     } // namespace platform
 
-    const acul::vector<Monitor> &get_monitors()
+    const acul::vector<monitor> &get_monitors()
     {
         ACUL_ASSERT(platform::g_env);
         return platform::g_env->monitors;
     }
 
-    const Monitor *get_primary_monitor()
+    const monitor *get_primary_monitor()
     {
         const auto &monitors = get_monitors();
         if (platform::g_env->primary_monitor) return platform::g_env->primary_monitor;
@@ -27,7 +27,7 @@ namespace awin
 
     namespace
     {
-        struct Rect
+        struct rect
         {
             i32 x;
             i32 y;
@@ -35,7 +35,7 @@ namespace awin
             i32 height;
         };
 
-        static i64 intersection_area(const Rect &lhs, const Rect &rhs)
+        static i64 intersection_area(const rect &lhs, const rect &rhs)
         {
             const i32 left = acul::max(lhs.x, rhs.x);
             const i32 top = acul::max(lhs.y, rhs.y);
@@ -45,36 +45,36 @@ namespace awin
             return static_cast<i64>(right - left) * static_cast<i64>(bottom - top);
         }
 
-        static Rect monitor_rect(const Monitor &monitor)
+        static rect monitor_rect(const monitor &monitor)
         {
             return {monitor.position.x, monitor.position.y, monitor.dimensions.x, monitor.dimensions.y};
         }
 
-        static bool contains(const Rect &outer, const Rect &inner)
+        static bool contains(const rect &outer, const rect &inner)
         {
             return inner.x >= outer.x && inner.y >= outer.y && inner.x + inner.width <= outer.x + outer.width &&
                    inner.y + inner.height <= outer.y + outer.height;
         }
 
-        static Rect window_rect(const WindowData *window)
+        static rect window_rect(const window_data *window)
         {
             const auto pos = window->owner->position();
             return {pos.x, pos.y, window->dimenstions.x, window->dimenstions.y};
         }
     } // namespace
 
-    const Monitor *get_window_monitor(const Window &window)
+    const monitor *get_window_monitor(const window &window)
     {
         auto *data = get_window_data(window);
         return data && data->active_monitor ? data->active_monitor : get_primary_monitor();
     }
 
-    const Monitor *find_window_monitor_by_overlap(const WindowData *window)
+    const monitor *find_window_monitor_by_overlap(const window_data *window)
     {
         if (!window || !window->owner) return get_primary_monitor();
 
-        const Rect rect = window_rect(window);
-        const Monitor *best = nullptr;
+        const rect rect = window_rect(window);
+        const monitor *best = nullptr;
         i64 best_area = 0;
         for (const auto &monitor : get_monitors())
         {
@@ -88,7 +88,7 @@ namespace awin
         return best ? best : get_primary_monitor();
     }
 
-    bool update_window_monitor_by_overlap(WindowData *window, bool notify)
+    bool update_window_monitor_by_overlap(window_data *window, bool notify)
     {
         if (!window || !window->owner) return false;
         if (window->active_monitor && contains(monitor_rect(*window->active_monitor), window_rect(window)))
@@ -96,7 +96,7 @@ namespace awin
         return update_window_monitor(window, find_window_monitor_by_overlap(window), notify);
     }
 
-    bool update_window_monitor(WindowData *window, const Monitor *monitor, bool notify)
+    bool update_window_monitor(window_data *window, const monitor *monitor, bool notify)
     {
         if (!window) return false;
         if ((!window->active_monitor && !monitor) ||
@@ -108,29 +108,29 @@ namespace awin
 
         window->active_monitor = monitor;
         if (notify && platform::g_env->events.monitor_change)
-            acul::events::dispatch_event_group<MonitorChangeEvent>(platform::g_env->events.monitor_change,
-                                                                   window->owner, monitor);
+            acul::events::dispatch_event_group<monitor_change_event>(platform::g_env->events.monitor_change,
+                                                                     window->owner, monitor);
         return true;
     }
 
-    acul::vector<VidMode> get_monitor_video_modes(const Monitor *monitor)
+    acul::vector<vid_mode> get_monitor_video_modes(const monitor *monitor)
     {
-        acul::vector<VidMode> raw_modes;
+        acul::vector<vid_mode> raw_modes;
         if (!monitor || !platform::get_monitor_video_modes(monitor, raw_modes)) return {};
 
-        acul::map<VidMode, bool> unique_modes;
+        acul::map<vid_mode, bool> unique_modes;
         for (const auto &mode : raw_modes) unique_modes.emplace(mode, true);
 
-        acul::vector<VidMode> result;
+        acul::vector<vid_mode> result;
         result.reserve(unique_modes.size());
         for (const auto &[mode, _] : unique_modes) result.push_back(mode);
 
         return result;
     }
 
-    VidMode get_monitor_video_mode(const Monitor *monitor)
+    vid_mode get_monitor_video_mode(const monitor *monitor)
     {
-        VidMode result{};
+        vid_mode result{};
         if (!monitor) return result;
         platform::get_monitor_video_mode(monitor, result);
         return result;

@@ -1,13 +1,13 @@
-#include <acul/utility.hpp>
 #include <acul/string/string.hpp>
-#include "env.hpp"
+#include <acul/utility.hpp>
 #include <windows.h>
+#include "env.hpp"
 
 namespace awin::platform
 {
     namespace
     {
-        void split_bpp(int bpp, VidMode::Color &color)
+        void split_bpp(int bpp, vid_mode::color &color)
         {
             if (bpp == 32) bpp = 24;
             color.r = color.g = color.b = bpp / 3;
@@ -22,7 +22,7 @@ namespace awin::platform
             return !dst.empty();
         }
 
-        static bool fill_monitor_metrics(const WCHAR *device_name, Monitor &monitor)
+        static bool fill_monitor_metrics(const WCHAR *device_name, monitor &monitor)
         {
             bool primary = false;
             DEVMODEW dm{};
@@ -66,9 +66,9 @@ namespace awin::platform
             return primary;
         }
 
-        bool append_monitor(DISPLAY_DEVICEW &adapter, DISPLAY_DEVICEW *display, acul::vector<Monitor> &result)
+        bool append_monitor(DISPLAY_DEVICEW &adapter, DISPLAY_DEVICEW *display, acul::vector<monitor> &result)
         {
-            Monitor monitor{};
+            awin::monitor monitor{};
             acul::u16string w_name{(const c16 *)(display ? display->DeviceString : adapter.DeviceString)};
             monitor.name = acul::utf16_to_utf8(w_name);
             monitor.system_name = acul::utf16_to_utf8((const c16 *)(adapter.DeviceName));
@@ -78,7 +78,7 @@ namespace awin::platform
         }
     } // namespace
 
-    bool poll_monitors(acul::vector<Monitor> &result)
+    bool poll_monitors(acul::vector<monitor> &result)
     {
         result.clear();
         g_env->primary_monitor = nullptr;
@@ -110,12 +110,11 @@ namespace awin::platform
             }
         }
 
-        if (!result.empty())
-            g_env->primary_monitor = &result[primary_index < result.size() ? primary_index : 0];
+        if (!result.empty()) g_env->primary_monitor = &result[primary_index < result.size() ? primary_index : 0];
         return true;
     }
 
-    bool get_monitor_video_mode(const Monitor *monitor, VidMode &result)
+    bool get_monitor_video_mode(const monitor *monitor, vid_mode &result)
     {
         result = {};
         if (!monitor || monitor->system_name.empty()) return false;
@@ -134,7 +133,7 @@ namespace awin::platform
         return true;
     }
 
-    bool get_monitor_video_modes(const Monitor *monitor, acul::vector<VidMode> &result)
+    bool get_monitor_video_modes(const monitor *monitor, acul::vector<vid_mode> &result)
     {
         result.clear();
         if (!monitor || monitor->system_name.empty()) return false;
@@ -149,7 +148,7 @@ namespace awin::platform
             if (!EnumDisplaySettingsW((LPCWSTR)device_name.c_str(), mode_index, &dm)) break;
             if (dm.dmBitsPerPel < 15) continue;
 
-            VidMode mode{};
+            vid_mode mode{};
             mode.width = static_cast<int>(dm.dmPelsWidth);
             mode.height = static_cast<int>(dm.dmPelsHeight);
             mode.refresh_rate = static_cast<int>(dm.dmDisplayFrequency);
@@ -159,7 +158,7 @@ namespace awin::platform
 
         if (result.empty())
         {
-            VidMode mode{};
+            vid_mode mode{};
             if (get_monitor_video_mode(monitor, mode)) result.push_back(mode);
         }
 

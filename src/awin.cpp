@@ -6,9 +6,9 @@ namespace awin
 {
     namespace platform
     {
-        WindowEnvironment *g_env{nullptr};
+        window_environment *g_env{nullptr};
 
-        bool consume_next_window_hints(ColorHint &out_background)
+        bool consume_next_window_hints(color_hint &out_background)
         {
             if (!g_env || !g_env->next_window_background_hint) return false;
             out_background = *g_env->next_window_background_hint;
@@ -17,22 +17,24 @@ namespace awin
             return true;
         }
 
-        void input_key(WindowData *data, io::Key key, io::KeyPressState action, io::KeyMode mods)
+        void input_key(window_data *data, io::key key, io::key_press_state action, io::key_mode mods)
         {
-            if (+key >= 0 && key <= io::Key::last)
+            if (+key >= 0 && key <= io::key::last)
             {
                 bool repeated{false};
-                if (action == io::KeyPressState::release && data->keys[+key] == io::KeyPressState::release) return;
-                if (action == io::KeyPressState::press && data->keys[+key] == io::KeyPressState::press) repeated = true;
+                if (action == io::key_press_state::release && data->keys[+key] == io::key_press_state::release) return;
+                if (action == io::key_press_state::press && data->keys[+key] == io::key_press_state::press)
+                    repeated = true;
                 data->keys[+key] = action;
-                if (repeated) action = io::KeyPressState::repeat;
+                if (repeated) action = io::key_press_state::repeat;
             }
 
-            acul::events::dispatch_event_group<KeyInputEvent>(g_env->events.key_input, data->owner, key, action, mods);
+            acul::events::dispatch_event_group<key_input_event>(g_env->events.key_input, data->owner, key, action,
+                                                                mods);
         }
     } // namespace platform
 
-    Cursor &Cursor::operator=(Cursor &&other) noexcept
+    cursor &cursor::operator=(cursor &&other) noexcept
     {
         if (this != &other)
         {
@@ -67,17 +69,17 @@ namespace awin
         acul::events::cache_event_group(event_id::monitor_change, events.monitor_change, ed);
     }
 
-    void init_library(const InitConfig &config)
+    void init_library(const init_config &config)
     {
-        platform::g_env = acul::alloc<platform::WindowEnvironment>();
+        platform::g_env = acul::alloc<platform::window_environment>();
         platform::g_env->log_service = config.log_service;
         platform::g_env->logger = config.logger;
         platform::g_env->platform_flags = config.platform_flags;
-        if (!platform::init_platform()) throw acul::runtime_error("Failed to initialize Window platform");
+        if (!platform::init_platform()) throw acul::runtime_error("failed to initialize window platform");
         platform::init_timer();
         set_time(0.0);
         platform::g_env->ed = config.events_dispatcher;
-        platform::g_env->default_cursor = Cursor::create(Cursor::Type::arrow);
+        platform::g_env->default_cursor = cursor::create(cursor::type::arrow);
     }
 
     void destroy_library()
@@ -112,7 +114,7 @@ namespace awin
             platform::get_time_value() - static_cast<u64>(time * platform::get_time_frequency());
     }
 
-    void set_next_window_hints(const ColorHint *background)
+    void set_next_window_hints(const color_hint *background)
     {
         if (!platform::g_env) return;
         if (platform::g_env->next_window_background_hint)
@@ -122,6 +124,6 @@ namespace awin
         }
 
         if (!background) return;
-        platform::g_env->next_window_background_hint = acul::alloc<ColorHint>(*background);
+        platform::g_env->next_window_background_hint = acul::alloc<color_hint>(*background);
     }
 } // namespace awin

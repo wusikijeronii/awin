@@ -1,24 +1,23 @@
-#ifndef APP_AWIN_TYPES_H
-#define APP_AWIN_TYPES_H
+#pragma once
 
-#include <acul/type_traits.hpp>
 #include <acul/enum.hpp>
 #include <acul/point.hpp>
 #include <acul/scalars.hpp>
+#include <acul/type_traits.hpp>
 #include <acul/vector.hpp>
 #include <awin/symbol_export.h>
 
 #define KEY_MOD_START_INDEX 106
 
-// Keys
+// keys
 namespace awin
 {
-    class Window;
-    struct Monitor;
+    class window;
+    struct monitor;
 
     namespace io
     {
-        struct KeyEnum
+        struct key_scope
         {
             enum enum_type : i16
             {
@@ -144,30 +143,38 @@ namespace awin
             };
         };
 
-        using Key = KeyEnum::enum_type;
+        using key = key_scope::enum_type;
 
-        enum class MouseKey
-        {
-            unknown = -1,
-            left = 0,
-            right = 1,
-            middle = 2
-        };
-
-        inline constexpr i16 operator+(MouseKey k) { return static_cast<i16>(k); }
-        inline constexpr i16 operator+(MouseKey lhs, i16 rhs) { return static_cast<i16>(lhs) + rhs; }
-
-        enum class KeyPressState : i8
-        {
-            release,
-            press,
-            repeat
-        };
-
-        struct KeyModeBits
+        struct mouse_key_scope
         {
             enum enum_type : i8
             {
+                unknown = -1,
+                left = 0,
+                right = 1,
+                middle = 2
+            };
+        };
+
+        using mouse_key = mouse_key_scope::enum_type;
+
+        struct key_press_state_scope
+        {
+            enum enum_type : i8
+            {
+                release,
+                press,
+                repeat
+            };
+        };
+
+        using key_press_state = key_press_state_scope::enum_type;
+
+        struct key_mode_scope
+        {
+            enum enum_type : i8
+            {
+                none = 0x0000,
                 shift = 0x0001,
                 control = 0x0002,
                 alt = 0x0004,
@@ -175,81 +182,78 @@ namespace awin
                 caps_lock = 0x0010,
                 num_lock = 0x0020
             };
-            using flag_bitmask = acul::true_type;
         };
 
-        using KeyMode = acul::flags<KeyModeBits>;
+        ACUL_ENUM_FLAGS(key_mode);
     } // namespace io
 
-    class Cursor
+    class cursor
     {
-
     public:
-        struct Platform;
+        struct platform;
 
-        enum class Type
+        enum class type
         {
-            arrow,       // The regular arrow cursor.
-            ibeam,       // The text input I-beam cursor.
-            crosshair,   // The crosshair cursor.
-            hand,        // The pointing hand cursor.
-            resize_ew,   // The horizontal resize/move arrow cursor.  This is usually a horizontal double-headed arrow.
-            resize_ns,   // The vertical resize/move cursor. This is usually a vertical double-headed arrow.
-            resize_nwse, // The top-left to bottom-right diagonal resize/move cursor.  This is usually a diagonal
+            arrow,       // the regular arrow cursor.
+            ibeam,       // the text input I-beam cursor.
+            crosshair,   // the crosshair cursor.
+            hand,        // the pointing hand cursor.
+            resize_ew,   // the horizontal resize/move arrow cursor.  this is usually a horizontal double-headed arrow.
+            resize_ns,   // the vertical resize/move cursor. this is usually a vertical double-headed arrow.
+            resize_nwse, // the top-left to bottom-right diagonal resize/move cursor.  this is usually a diagonal
                          // double-headed arrow.
-            resize_nesw, // The top-right to bottom-left diagonal resize/move cursor.  This is usually a diagonal
+            resize_nesw, // the top-right to bottom-left diagonal resize/move cursor.  this is usually a diagonal
                          // double-headed arrow.
-            resize_all,  // The omni-directional resize cursor/move.  This is usually either a combined horizontal and
+            resize_all,  // the omni-directional resize cursor/move.  this is usually either a combined horizontal and
                          // vertical double-headed arrow or a grabbing hand.
-            not_allowed  // The operation-not-allowed shape.  This is usually a circle with a diagonal line through it.
+            not_allowed  // the operation-not-allowed shape.  this is usually a circle with a diagonal line through it.
         };
 
-        Cursor(Platform *pd = NULL) : _pd(pd) {}
+        cursor(platform *pd = NULL) : _pd(pd) {}
 
-        Cursor(const Cursor &) = delete;
-        Cursor &operator=(const Cursor &) = delete;
+        cursor(const cursor &) = delete;
+        cursor &operator=(const cursor &) = delete;
 
-        AWIN_EXPORT Cursor &operator=(Cursor &&other) noexcept;
+        AWIN_EXPORT cursor &operator=(cursor &&other) noexcept;
 
-        // Check if cursor is valid and was initialized.
+        // check if cursor is valid and was initialized.
         bool valid() const;
 
-        // Create a new cursor with the given type.
-        AWIN_EXPORT static Cursor create(Type type);
+        // create a new cursor with the given type.
+        AWIN_EXPORT static cursor create(type type);
 
-        // Assign cursor to the platform context
-        void assign(Window *window);
+        // assign cursor to the platform context
+        void assign(window *window);
 
         AWIN_EXPORT void destroy();
 
     private:
-        Platform *_pd;
+        platform *_pd;
 
-        friend Cursor::Platform *get_cursor_pd(Cursor *cursor);
+        friend cursor::platform *get_cursor_pd(cursor *cursor);
     };
 
-    // Flags for window creation, stored as u16 for memory efficiency.
-    struct WindowFlagBits
+    // flags for window creation, stored as u16 for memory efficiency.
+    struct window_flags_scope
     {
         enum enum_type : u16
         {
-            resizable = 0x0001,     // Allows window resizing.
-            decorated = 0x0004,     // Adds decorations like title bar and borders.
-            fullscreen = 0x0008,    // Enables fullscreen mode.
-            minimize_box = 0x00010, // Includes a minimize button.
-            maximize_box = 0x00020, // Includes a maximize button.
-            hidden = 0x00040,       // Does not show the window on creation.
-            minimized = 0x00080,    // Minimized.
-            maximized = 0x00100,    // Maximized.
-            extended_nc_area = 0x00200,
+            none = 0x0000,          // none
+            resizable = 0x0001,     // allows window resizing.
+            decorated = 0x0002,     // adds decorations like title bar and borders.
+            fullscreen = 0x0004,    // enables fullscreen mode.
+            minimize_box = 0x0008,  // includes a minimize button.
+            maximize_box = 0x00010, // includes a maximize button.
+            hidden = 0x00020,       // does not show the window on creation.
+            minimized = 0x00040,    // minimized.
+            maximized = 0x0080,     // maximized.
+            extended_nc_area = 0x00100,
         };
-        using flag_bitmask = acul::true_type;
     };
 
-    // Flags for window creation, stored as u8 for memory efficiency.
-    using WindowFlags = acul::flags<WindowFlagBits>;
+    ACUL_ENUM_FLAGS(window_flags);
 
-    struct WindowStateFlagBits
+    struct window_state_flags_scope
     {
         enum enum_type : u8
         {
@@ -260,38 +264,35 @@ namespace awin
             ready_to_close = 0x8,
             active_resizing = 0x10
         };
-
-        using flag_bitmask = acul::true_type;
     };
 
-    using WindowStateFlags = acul::flags<WindowStateFlagBits>;
+    ACUL_ENUM_FLAGS(window_state_flags);
 
-    inline void set_window_state_flag(WindowStateFlags &flags, WindowStateFlagBits::enum_type flag, bool value)
+    inline void set_window_state_flag(window_state_flags &flags, window_state_flags flag, bool value)
     {
         if (value) flags |= flag;
         else flags &= ~flag;
     }
 
-#define AWIN_DEFAULT_FLAGS                                                                                      \
-    awin::WindowFlagBits::resizable | awin::WindowFlagBits::minimize_box | awin::WindowFlagBits::maximize_box | \
-        awin::WindowFlagBits::decorated
+#define AWIN_DEFAULT_FLAGS                                                                                \
+    awin::window_flags::resizable | awin::window_flags::minimize_box | awin::window_flags::maximize_box | \
+        awin::window_flags::decorated
 
-    struct Image
+    struct image
     {
         acul::ipoint32 dimenstions;
         const void *pixels;
     };
 
-    struct WindowData
+    struct window_data
     {
-        Window *owner;
+        window *owner;
         acul::ipoint32 dimenstions;
-        WindowFlags flags;
-        WindowStateFlags state_flags{WindowStateFlagBits::accepts_surface_update};
-        const Monitor *active_monitor = nullptr;
+        window_flags flags;
+        window_state_flags state_flags{window_state_flags::accepts_surface_update};
+        const monitor *active_monitor = nullptr;
         acul::ipoint32 resize_limit{0, 0};
-        io::KeyPressState keys[io::Key::last + 1];
-        Cursor *cursor{NULL};
+        io::key_press_state keys[io::key::last + 1];
+        cursor *cursor{NULL};
     };
 } // namespace awin
-#endif

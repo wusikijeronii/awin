@@ -9,7 +9,7 @@ namespace awin
     namespace platform
     {
         // A structure that contains event-related data and listeners for window events
-        struct EventRegistry
+        struct event_registry
         {
             acul::events::event_group *focus;
             acul::events::event_group *char_input;
@@ -27,39 +27,39 @@ namespace awin
             acul::events::event_group *monitor_change;
         };
 
-        extern AWIN_EXPORT struct WindowEnvironment
+        extern AWIN_EXPORT struct window_environment
         {
-            acul::string clipboard_data; // Clipboard data storage.
-            struct Timer
+            acul::string clipboard_data; // clipboard data storage.
+            struct timer
             {
 #ifndef _WIN32
                 clockid_t clock_id;
 #endif
-                u64 offset;                   // Time offset
-                u64 frequency;                // Timer frequency
-            } timer;                          // Timer information for time tracking.
-            f64 timeout = AWIN_TIMEOUT_INF; // Global timeout for waking up the main loop.
+                u64 offset;                 // time offset
+                u64 frequency;              // timer frequency
+            } timer;                        // timer information for time tracking.
+            f64 timeout = AWIN_TIMEOUT_INF; // global timeout for waking up the main loop.
             acul::events::dispatcher *ed = nullptr;
             acul::log::log_service *log_service = nullptr;
             acul::log::logger_base *logger = nullptr;
             u32 platform_flags = 0;
-            ColorHint *next_window_background_hint = nullptr;
-            ColorHint active_window_background_hint{};
+            color_hint *next_window_background_hint = nullptr;
+            color_hint active_window_background_hint{};
             bool has_active_window_hints{false};
-            Cursor default_cursor;
-            acul::vector<Monitor> monitors;
-            const Monitor *primary_monitor = nullptr;
-            EventRegistry events;
+            cursor default_cursor;
+            acul::vector<monitor> monitors;
+            const monitor *primary_monitor = nullptr;
+            event_registry events;
         } *g_env;
 
-        AWIN_EXPORT bool consume_next_window_hints(ColorHint &out_background);
+        AWIN_EXPORT bool consume_next_window_hints(color_hint &out_background);
     } // namespace platform
 
-    inline WindowData *get_window_data(const Window &window) { return window._data; }
+    inline window_data *get_window_data(const window &window) { return window._data; }
 
-    bool update_window_monitor(WindowData *window, const Monitor *monitor, bool notify = true);
-    const Monitor *find_window_monitor_by_overlap(const WindowData *window);
-    bool update_window_monitor_by_overlap(WindowData *window, bool notify = true);
+    bool update_window_monitor(window_data *window, const monitor *monitor, bool notify = true);
+    const monitor *find_window_monitor_by_overlap(const window_data *window);
+    bool update_window_monitor_by_overlap(window_data *window, bool notify = true);
 } // namespace awin
 
 #define AWIN_LOG_DEFAULT(level, ...) \

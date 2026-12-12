@@ -4,7 +4,7 @@
 void test_window()
 {
     acul::events::dispatcher ed;
-    awin::InitConfig config;
+    awin::init_config config;
     config.events_dispatcher = &ed;
 
     awin::init_library(config);
@@ -12,12 +12,12 @@ void test_window()
     int backend_type = awin::native_access::get_backend_type();
     if (backend_type == AWIN_BACKEND_WAYLAND) awin::native_access::enable_wayland_surface_placeholder();
 #endif
-    awin::Window window("Test Window", 640, 480);
+    awin::window window("Test Window", 640, 480);
     window.resize_limit({500, 400});
 
     bool resize_called = false;
 
-    ed.bind_event(&resize_called, awin::event_id::resize, [&](awin::ResizeEvent &event) {
+    ed.bind_event(&resize_called, awin::event_id::resize, [&](awin::resize_event &event) {
         if (event.window != &window || event.position.x <= 0 || event.position.y <= 0) return;
         resize_called = true;
         window.ready_to_close(true);
@@ -26,6 +26,6 @@ void test_window()
 
     while (!window.ready_to_close()) awin::poll_events();
     window.destroy();
-    ACUL_ASSERT(resize_called && "Close event was not called");
+    ACUL_ASSERT(resize_called && "close event was not called");
     awin::destroy_library();
 }
