@@ -1,4 +1,4 @@
-#include <acul/io/fs/path.hpp>
+#include <acul/io/path.hpp>
 #include <acul/utility.hpp>
 #include <awin/popup.hpp>
 #include <windows.h>
@@ -287,7 +287,7 @@ namespace awin::popup
         file_dlg->SetFileTypeIndex(1);
 
         if (pattern.empty() || pattern[0].extensions.empty()) return;
-        acul::string default_extension = acul::fs::get_extension(pattern[0].extensions[0]);
+        acul::string default_extension = acul::get_extension(pattern[0].extensions[0]);
         if (!default_extension.empty() && default_extension[0] == '.') default_extension = default_extension.substr(1);
         if (!default_extension.empty())
         {
