@@ -336,7 +336,7 @@ namespace awin
                         }
                     }
 
-                    acul::events::dispatch_event_group<awin::mouse_click_event>(events.mouse_click, window->owner,
+                    acul::events::dispatch_event_group<mouse_click_event>(events.mouse_click, window->owner,
                                                                                 button, action);
                     break;
                 }

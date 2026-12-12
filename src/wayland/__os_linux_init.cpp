@@ -20,7 +20,7 @@
 
 namespace awin::platform::wayland
 {
-    Context *g_ctx = nullptr;
+    context *g_ctx = nullptr;
 
     static void wm_base_handle_ping(void *user_data, xdg_wm_base *wm_base, u32 serial)
     {
@@ -33,7 +33,7 @@ namespace awin::platform::wayland
                                        i32 physical_height, i32 subpixel, const char *make, const char *model,
                                        i32 transform)
     {
-        Output *output = (Output *)user_data;
+        struct output *output = (struct output *)user_data;
         output->pos.x = x;
         output->pos.y = y;
         output->physical_size.x = physical_width;
@@ -44,7 +44,7 @@ namespace awin::platform::wayland
     static void output_handle_mode(void *user_data, wl_output *, u32 flags, i32 width, i32 height, i32 refresh)
     {
         if (!(flags & WL_OUTPUT_MODE_CURRENT)) return;
-        Output *output = (Output *)user_data;
+        struct output *output = (struct output *)user_data;
         output->dimensions.x = width;
         output->dimensions.y = height;
         output->current_mode = refresh;
@@ -52,11 +52,11 @@ namespace awin::platform::wayland
 
     static void output_handle_done(void *user_data, wl_output *)
     {
-        Output *output = (Output *)user_data;
+        struct output *output = (struct output *)user_data;
 
         if (output->physical_size.x <= 0 || output->physical_size.y <= 0)
         {
-            // If Wayland does not provide a physical size, assume the default 96 DPI
+            // if wayland does not provide a physical size, assume the default 96 DPI
             output->physical_size.x = (i32)(output->dimensions.x * 25.4f / 96.f);
             output->physical_size.y = (i32)(output->dimensions.y * 25.4f / 96.f);
         }
@@ -64,27 +64,27 @@ namespace awin::platform::wayland
         refresh_all_window_monitors();
     }
 
-    void update_buffer_scale_from_outputs(WaylandWindowData *window)
+    void update_buffer_scale_from_outputs(wayland_window_data *window)
     {
         if (wl_compositor_get_version(g_ctx->compositor) < WL_SURFACE_SET_BUFFER_SCALE_SINCE_VERSION) return;
         if (!window->scale_framebuffer || window->fractional_scale) return;
-        // Get the scale factor from the highest scale monitor.
+        // get the scale factor from the highest scale monitor.
         i32 max_scale = 1;
         for (const auto &scale : window->output_scales) max_scale = acul::max(max_scale, scale.factor);
 
-        // Only change the framebuffer size if the scale changed.
+        // only change the framebuffer size if the scale changed.
         if (window->buffer_scale != max_scale)
         {
             window->buffer_scale = max_scale;
             wl_surface_set_buffer_scale(window->surface, max_scale);
-            acul::events::dispatch_event_group<DpiChangedEvent>(g_env->events.dpi_changed, window->owner, max_scale,
-                                                                max_scale);
+            acul::events::dispatch_event_group<dpi_change_event>(g_env->events.dpi_changed, window->owner, max_scale,
+                                                                 max_scale);
         }
     }
 
     static void output_handle_scale(void *user_data, wl_output *, i32 factor)
     {
-        Output *output = (Output *)user_data;
+        struct output *output = (struct output *)user_data;
         output->scale = factor;
 
         for (auto *window : output->windows)
@@ -103,7 +103,7 @@ namespace awin::platform::wayland
 
     void output_handle_name(void *user_data, wl_output *, const char *name)
     {
-        Output *output = (Output *)user_data;
+        struct output *output = (struct output *)user_data;
         output->name = name;
     }
 
@@ -118,7 +118,7 @@ namespace awin::platform::wayland
     {
         if (version < 2)
         {
-            AWIN_LOG_ERROR("unsupported Wayland output interface version");
+            AWIN_LOG_ERROR("unsupported wayland output interface version");
             return;
         }
 
@@ -128,7 +128,7 @@ namespace awin::platform::wayland
         if (!handle) return;
 
         g_ctx->outputs.emplace_back();
-        Output &output = g_ctx->outputs.back();
+        output &output = g_ctx->outputs.back();
         output.name_id = name;
         output.handle = handle;
         output.scale = 1;
@@ -149,8 +149,7 @@ namespace awin::platform::wayland
             g_ctx->subcompositor = (wl_subcompositor *)wl_registry_bind(registry, name, &wl_subcompositor_interface, 1);
         else if (strcmp(interface, "wl_shm") == 0)
             g_ctx->shm = (wl_shm *)wl_registry_bind(registry, name, &wl_shm_interface, 1);
-        else if (strcmp(interface, "wl_output") == 0)
-            add_output(name, version);
+        else if (strcmp(interface, "wl_output") == 0) add_output(name, version);
         else if (strcmp(interface, "wl_seat") == 0)
         {
             if (!g_ctx->seat)
@@ -192,15 +191,14 @@ namespace awin::platform::wayland
     static void registry_handle_global_remove(void *user_data, wl_registry *registry, u32 name)
     {
         auto it = acul::find_if(g_ctx->outputs.begin(), g_ctx->outputs.end(),
-                               [name](const Output &output) { return output.name_id == name; });
+                                [name](const output &output) { return output.name_id == name; });
         if (it == g_ctx->outputs.end()) return;
         for (auto *window : it->windows)
         {
             if (window->output == &*it) window->output = nullptr;
-            auto scale_it = acul::find_if(window->output_scales.begin(), window->output_scales.end(),
-                                         [handle = it->handle](const OutputScale &scale) {
-                                             return scale.output == handle;
-                                         });
+            auto scale_it =
+                acul::find_if(window->output_scales.begin(), window->output_scales.end(),
+                              [handle = it->handle](const output_scale &scale) { return scale.output == handle; });
             if (scale_it != window->output_scales.end()) window->output_scales.erase(scale_it);
             update_buffer_scale_from_outputs(window);
             update_window_monitor(window, nullptr, false);
@@ -252,14 +250,14 @@ namespace awin::platform::wayland
             return false;
         }
 
-        // If this happens to be NULL, we just fallback to the scale=1 version.
+        // if this happens to be NULL, we just fallback to the scale=1 version.
         g_ctx->cursor_theme_hi_dpi = wl_cursor_theme_load(theme_name, cursor_size * 2, g_ctx->shm);
         g_ctx->cursor_surface = wl_compositor_create_surface(g_ctx->compositor);
         g_ctx->cursor_timer_fd = timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK);
         return true;
     }
 
-    inline bool load_module(ILoader *loader, const char *name, bool required = true)
+    inline bool load_module(loader_base *loader, const char *name, bool required = true)
     {
         AWIN_LOG_INFO("loading module: %s", name);
         if (!loader->load()) return false;
@@ -276,11 +274,11 @@ namespace awin::platform::wayland
     {
         if (!g_ctx)
         {
-            g_ctx = acul::alloc<Context>();
+            g_ctx = acul::alloc<context>();
             *g_ctx = {};
         }
 
-        // These must be set before any failure checks
+        // these must be set before any failure checks
         g_ctx->key_repeat_timer_fd = -1;
         g_ctx->tag = "awin";
 
@@ -308,18 +306,18 @@ namespace awin::platform::wayland
             return false;
         }
 
-        wl_display_roundtrip(g_ctx->display); // Sync so we got all registry objects
-        wl_display_roundtrip(g_ctx->display); // Sync so we got all initial output events
+        wl_display_roundtrip(g_ctx->display); // sync so we got all registry objects
+        wl_display_roundtrip(g_ctx->display); // sync so we got all initial output events
 
         if (g_ctx->wl.libdecor.handle)
         {
             g_ctx->libdecor.context = libdecor_new(g_ctx->display, &libdecor_interface);
             if (g_ctx->libdecor.context)
             {
-                // Perform an initial dispatch and flush to get the init started
+                // perform an initial dispatch and flush to get the init started
                 libdecor_dispatch(g_ctx->libdecor.context, 0);
 
-                // Create sync point to "know" when libdecor is ready for use
+                // create sync point to "know" when libdecor is ready for use
                 g_ctx->libdecor.callback = wl_display_sync(g_ctx->display);
                 wl_callback_add_listener(g_ctx->libdecor.callback, &libdecor_ready_listener, NULL);
             }
@@ -354,7 +352,7 @@ namespace awin::platform::wayland
 
         if (g_ctx->libdecor.context)
         {
-            // Allow libdecor to finish receiving all its requested globals
+            // allow libdecor to finish receiving all its requested globals
             // and ensure the associated sync callback object is destroyed
             while (!g_ctx->libdecor.ready) wait_events();
             libdecor_unref(g_ctx->libdecor.context);
@@ -404,9 +402,9 @@ namespace awin::platform::wayland
         g_ctx = nullptr;
     }
 
-    WindowData *alloc_window_data() { return acul::alloc<WaylandWindowData>(); }
+    window_data *alloc_window_data() { return acul::alloc<wayland_window_data>(); }
 
-    void init_pcall_data(LinuxPlatformCaller &caller)
+    void init_pcall_data(linux_platform_caller &caller)
     {
         caller.init_platform = init_platform;
         caller.destroy_platform = destroy_platform;
@@ -424,7 +422,7 @@ namespace awin::platform::wayland
         caller.set_clipboard_string = set_clipboard_string;
     }
 
-    void init_wcall_data(LinuxWindowCaller &caller)
+    void init_wcall_data(linux_window_caller &caller)
     {
         caller.destroy = destroy;
         caller.create_window = create_window;
@@ -447,7 +445,7 @@ namespace awin::platform::wayland
         caller.maximize_window = maximize_window;
     }
 
-    void init_ccall_data(LinuxCursorCaller &caller)
+    void init_ccall_data(linux_cursor_caller &caller)
     {
         caller.create = create_cursor;
         caller.assign = assign_cursor;

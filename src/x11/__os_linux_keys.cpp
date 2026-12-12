@@ -1042,19 +1042,19 @@ namespace awin::platform::x11
     }
 
     // Translates an X event modifier state mask
-    static io::KeyMode translate_state(int state)
+    static io::key_mode translate_state(int state)
     {
-        io::KeyMode mods = 0;
-        if (state & ShiftMask) mods |= io::KeyModeBits::shift;
-        if (state & ControlMask) mods |= io::KeyModeBits::control;
-        if (state & Mod1Mask) mods |= io::KeyModeBits::alt;
-        if (state & Mod4Mask) mods |= io::KeyModeBits::super;
-        if (state & LockMask) mods |= io::KeyModeBits::caps_lock;
-        if (state & Mod2Mask) mods |= io::KeyModeBits::num_lock;
+        io::key_mode mods{};
+        if (state & ShiftMask) mods |= io::key_mode::shift;
+        if (state & ControlMask) mods |= io::key_mode::control;
+        if (state & Mod1Mask) mods |= io::key_mode::alt;
+        if (state & Mod4Mask) mods |= io::key_mode::super;
+        if (state & LockMask) mods |= io::key_mode::caps_lock;
+        if (state & Mod2Mask) mods |= io::key_mode::num_lock;
         return mods;
     }
 
-    void on_key_press(XEvent *event, unsigned int keycode, Bool filtered, X11WindowData *window_data)
+    void on_key_press(XEvent *event, unsigned int keycode, Bool filtered, x11_window_data *window_data)
     {
         auto &xlib = g_ctx->xlib;
         auto mods = translate_state(event->xkey.state);
@@ -1067,8 +1067,8 @@ namespace awin::platform::x11
                 if (keycode)
                 {
                     const auto key = g_ctx->keymap.find(keycode);
-                    if (key != io::Key::unknown) sync_mods_by_key(key, mods);
-                    input_key(window_data, key, io::KeyPressState::press, mods);
+                    if (key != io::key::unknown) sync_mods_by_key(key, mods);
+                    input_key(window_data, key, io::key_press_state::press, mods);
                 }
                 window_data->key_press_times[keycode] = event->xkey.time;
             }
@@ -1100,7 +1100,7 @@ namespace awin::platform::x11
                 {
                     const char *c = utf8.c_str();
                     while (static_cast<size_t>(c - utf8.c_str()) < utf8.size())
-                        acul::events::dispatch_event_group<CharInputEvent>(g_env->events.char_input, window_data->owner,
+                        acul::events::dispatch_event_group<char_input_event>(g_env->events.char_input, window_data->owner,
                                                                            decode_utf8(&c));
                 }
             }
@@ -1110,23 +1110,23 @@ namespace awin::platform::x11
             KeySym keysym;
             xlib.XLookupString(&event->xkey, NULL, 0, &keysym, NULL);
             const auto key = g_ctx->keymap.find(keycode);
-            input_key(window_data, key, io::KeyPressState::press, mods);
+            input_key(window_data, key, io::key_press_state::press, mods);
 
             const u32 codepoint = keysym_to_unicode(keysym);
             if (codepoint != UINT32_MAX)
-                acul::events::dispatch_event_group<CharInputEvent>(g_env->events.char_input, window_data->owner,
+                acul::events::dispatch_event_group<char_input_event>(g_env->events.char_input, window_data->owner,
                                                                    codepoint);
         }
     }
 
-    void on_key_release(XEvent *event, unsigned int keycode, X11WindowData *window_data)
+    void on_key_release(XEvent *event, unsigned int keycode, x11_window_data *window_data)
     {
         const auto key = g_ctx->keymap.find(keycode);
-        const io::KeyMode mods = translate_state(event->xkey.state);
+        const io::key_mode mods = translate_state(event->xkey.state);
         auto &xlib = g_ctx->xlib;
         if (!g_ctx->xlib.xkb.detectable)
         {
-            // HACK: Key repeat events will arrive as KeyRelease/KeyPress
+            // HACK: Key repeat events will arrive as key_release/key_press
             //       pairs with similar or identical time stamps
             if (xlib.XEventsQueued(g_ctx->display, QueuedAfterReading))
             {
@@ -1151,64 +1151,64 @@ namespace awin::platform::x11
                 }
             }
         }
-        input_key(window_data, key, io::KeyPressState::release, mods);
+        input_key(window_data, key, io::key_press_state::release, mods);
     }
 
-    void on_btn_press(XEvent *event, X11WindowData *window_data)
+    void on_btn_press(XEvent *event, x11_window_data *window_data)
     {
         switch (event->xbutton.button)
         {
             case Button1:
-                acul::events::dispatch_event_group<MouseClickEvent>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::MouseKey::left, io::KeyPressState::press);
+                acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
+                                                                    io::mouse_key::left, io::key_press_state::press);
                 return;
             case Button2:
-                acul::events::dispatch_event_group<MouseClickEvent>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::MouseKey::middle, io::KeyPressState::press);
+                acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
+                                                                    io::mouse_key::middle, io::key_press_state::press);
                 return;
             case Button3:
-                acul::events::dispatch_event_group<MouseClickEvent>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::MouseKey::right, io::KeyPressState::press);
+                acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
+                                                                    io::mouse_key::right, io::key_press_state::press);
                 return;
                 // Modern X provides scroll events as mouse button presses
             case Button4:
-                acul::events::dispatch_event_group<ScrollEvent>(g_env->events.scroll, window_data->owner, 0.0, 1.0);
+                acul::events::dispatch_event_group<scroll_event>(g_env->events.scroll, window_data->owner, 0.0, 1.0);
                 return;
             case Button5:
-                acul::events::dispatch_event_group<ScrollEvent>(g_env->events.scroll, window_data->owner, 0.0, -1.0);
+                acul::events::dispatch_event_group<scroll_event>(g_env->events.scroll, window_data->owner, 0.0, -1.0);
                 return;
             case Button6:
-                acul::events::dispatch_event_group<ScrollEvent>(g_env->events.scroll, window_data->owner, 1.0, 0.0);
+                acul::events::dispatch_event_group<scroll_event>(g_env->events.scroll, window_data->owner, 1.0, 0.0);
                 return;
             case Button7:
-                acul::events::dispatch_event_group<ScrollEvent>(g_env->events.scroll, window_data->owner, -1.0, 0.0);
+                acul::events::dispatch_event_group<scroll_event>(g_env->events.scroll, window_data->owner, -1.0, 0.0);
                 return;
             default:
-                acul::events::dispatch_event_group<MouseClickEvent>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::MouseKey::unknown, io::KeyPressState::press);
+                acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
+                                                                    io::mouse_key::unknown, io::key_press_state::press);
                 return;
         }
     }
 
-    void on_btn_release(XEvent *event, X11WindowData *window_data)
+    void on_btn_release(XEvent *event, x11_window_data *window_data)
     {
         switch (event->xbutton.button)
         {
             case Button1:
-                acul::events::dispatch_event_group<MouseClickEvent>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::MouseKey::left, io::KeyPressState::release);
+                acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
+                                                                    io::mouse_key::left, io::key_press_state::release);
                 return;
             case Button2:
-                acul::events::dispatch_event_group<MouseClickEvent>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::MouseKey::middle, io::KeyPressState::release);
+                acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
+                                                                    io::mouse_key::middle, io::key_press_state::release);
                 return;
             case Button3:
-                acul::events::dispatch_event_group<MouseClickEvent>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::MouseKey::right, io::KeyPressState::release);
+                acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
+                                                                    io::mouse_key::right, io::key_press_state::release);
                 return;
             default:
-                acul::events::dispatch_event_group<MouseClickEvent>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::MouseKey::unknown, io::KeyPressState::press);
+                acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
+                                                                    io::mouse_key::unknown, io::key_press_state::press);
         }
     }
 } // namespace awin::platform::x11

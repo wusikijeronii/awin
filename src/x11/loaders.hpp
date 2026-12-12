@@ -157,192 +157,186 @@ typedef Bool (*PFN_XRenderQueryExtension)(Display *, int *, int *);
 typedef Status (*PFN_XRenderQueryVersion)(Display *dpy, int *, int *);
 typedef XRenderPictFormat *(*PFN_XRenderFindVisualFormat)(Display *, Visual const *);
 
-namespace awin
+namespace awin::platform::x11
 {
-    namespace platform
+    struct xlib_loader
     {
-        namespace x11
+        void *handle = nullptr;
+        PFN_XAllocClassHint XAllocClassHint = nullptr;
+        PFN_XAllocSizeHints XAllocSizeHints = nullptr;
+        PFN_XAllocWMHints XAllocWMHints = nullptr;
+        PFN_XChangeProperty XChangeProperty = nullptr;
+        PFN_XChangeWindowAttributes XChangeWindowAttributes = nullptr;
+        PFN_XCheckIfEvent XCheckIfEvent = nullptr;
+        PFN_XCheckTypedWindowEvent XCheckTypedWindowEvent = nullptr;
+        PFN_XCloseDisplay XCloseDisplay = nullptr;
+        PFN_XCloseIM XCloseIM = nullptr;
+        PFN_XConvertSelection XConvertSelection = nullptr;
+        PFN_XCreateColormap XCreateColormap = nullptr;
+        PFN_XCreateFontCursor XCreateFontCursor = nullptr;
+        PFN_XCreateIC XCreateIC = nullptr;
+        PFN_XCreateRegion XCreateRegion = nullptr;
+        PFN_XCreateWindow XCreateWindow = nullptr;
+        PFN_XDefineCursor XDefineCursor = nullptr;
+        PFN_XDeleteContext XDeleteContext = nullptr;
+        PFN_XDeleteProperty XDeleteProperty = nullptr;
+        PFN_XDestroyIC XDestroyIC = nullptr;
+        PFN_XDestroyRegion XDestroyRegion = nullptr;
+        PFN_XDestroyWindow XDestroyWindow = nullptr;
+        PFN_XDisplayKeycodes XDisplayKeycodes = nullptr;
+        PFN_XEventsQueued XEventsQueued = nullptr;
+        PFN_XFilterEvent XFilterEvent = nullptr;
+        PFN_XFindContext XFindContext = nullptr;
+        PFN_XFlush XFlush = nullptr;
+        PFN_XFree XFree = nullptr;
+        PFN_XGetAtomName XGetAtomName = nullptr;
+        PFN_XFreeColormap XFreeColormap = nullptr;
+        PFN_XFreeCursor XFreeCursor = nullptr;
+        PFN_XFreeEventData XFreeEventData = nullptr;
+        PFN_XGetErrorText XGetErrorText = nullptr;
+        PFN_XGetEventData XGetEventData = nullptr;
+        PFN_XGetICValues XGetICValues = nullptr;
+        PFN_XGetIMValues XGetIMValues = nullptr;
+        PFN_XGetInputFocus XGetInputFocus = nullptr;
+        PFN_XGetKeyboardMapping XGetKeyboardMapping = nullptr;
+        PFN_XGetScreenSaver XGetScreenSaver = nullptr;
+        PFN_XGetSelectionOwner XGetSelectionOwner = nullptr;
+        PFN_XGetVisualInfo XGetVisualInfo = nullptr;
+        PFN_XGetWMNormalHints XGetWMNormalHints = nullptr;
+        PFN_XGetWindowAttributes XGetWindowAttributes = nullptr;
+        PFN_XGetWindowProperty XGetWindowProperty = nullptr;
+        PFN_XGrabPointer XGrabPointer = nullptr;
+        PFN_XIconifyWindow XIconifyWindow = nullptr;
+        PFN_XInitThreads XInitThreads = nullptr;
+        PFN_XInternAtom XInternAtom = nullptr;
+        PFN_XLookupString XLookupString = nullptr;
+        PFN_Xutf8LookupString Xutf8LookupString = nullptr;
+        PFN_Xutf8SetWMProperties Xutf8SetWMProperties = nullptr;
+        PFN_XMapRaised XMapRaised = nullptr;
+        PFN_XMapWindow XMapWindow = nullptr;
+        PFN_XMoveResizeWindow XMoveResizeWindow = nullptr;
+        PFN_XMoveWindow XMoveWindow = nullptr;
+        PFN_XNextEvent XNextEvent = nullptr;
+        PFN_XOpenDisplay XOpenDisplay = nullptr;
+        PFN_XOpenIM XOpenIM = nullptr;
+        PFN_XPeekEvent XPeekEvent = nullptr;
+        PFN_XPending XPending = nullptr;
+        PFN_XQueryExtension XQueryExtension = nullptr;
+        PFN_XQueryPointer XQueryPointer = nullptr;
+        PFN_XQueryTree XQueryTree = nullptr;
+        PFN_XRaiseWindow XRaiseWindow = nullptr;
+        PFN_XRegisterIMInstantiateCallback XRegisterIMInstantiateCallback = nullptr;
+        PFN_XUnregisterIMInstantiateCallback XUnregisterIMInstantiateCallback = nullptr;
+        PFN_XResizeWindow XResizeWindow = nullptr;
+        PFN_XResourceManagerString XResourceManagerString = nullptr;
+        PFN_XrmDestroyDatabase XrmDestroyDatabase = nullptr;
+        PFN_XrmGetResource XrmGetResource = nullptr;
+        PFN_XrmGetStringDatabase XrmGetStringDatabase = nullptr;
+        PFN_XrmInitialize XrmInitialize = nullptr;
+        PFN_XrmUniqueQuark XrmUniqueQuark = nullptr;
+        PFN_XSaveContext XSaveContext = nullptr;
+        PFN_XSelectInput XSelectInput = nullptr;
+        PFN_XSendEvent XSendEvent = nullptr;
+        PFN_XSetClassHint XSetClassHint = nullptr;
+        PFN_XSetErrorHandler XSetErrorHandler = nullptr;
+        PFN_XSetICFocus XSetICFocus = nullptr;
+        PFN_XSetIMValues XSetIMValues = nullptr;
+        PFN_XSetInputFocus XSetInputFocus = nullptr;
+        PFN_XSetLocaleModifiers XSetLocaleModifiers = nullptr;
+        PFN_XSetScreenSaver XSetScreenSaver = nullptr;
+        PFN_XSetSelectionOwner XSetSelectionOwner = nullptr;
+        PFN_XSetWMHints XSetWMHints = nullptr;
+        PFN_XSetWMNormalHints XSetWMNormalHints = nullptr;
+        PFN_XSetWMProtocols XSetWMProtocols = nullptr;
+        PFN_XSupportsLocale XSupportsLocale = nullptr;
+        PFN_XSync XSync = nullptr;
+        PFN_XTranslateCoordinates XTranslateCoordinates = nullptr;
+        PFN_XUndefineCursor XUndefineCursor = nullptr;
+        PFN_XUngrabPointer XUngrabPointer = nullptr;
+        PFN_XUnmapWindow XUnmapWindow = nullptr;
+        PFN_XUnsetICFocus XUnsetICFocus = nullptr;
+        PFN_XVisualIDFromVisual XVisualIDFromVisual = nullptr;
+        PFN_XWarpPointer XWarpPointer = nullptr;
+
+        bool load();
+
+        void unload()
         {
-            struct XlibLoader
+            if (handle)
             {
-                void *handle = nullptr;
-                PFN_XAllocClassHint XAllocClassHint = nullptr;
-                PFN_XAllocSizeHints XAllocSizeHints = nullptr;
-                PFN_XAllocWMHints XAllocWMHints = nullptr;
-                PFN_XChangeProperty XChangeProperty = nullptr;
-                PFN_XChangeWindowAttributes XChangeWindowAttributes = nullptr;
-                PFN_XCheckIfEvent XCheckIfEvent = nullptr;
-                PFN_XCheckTypedWindowEvent XCheckTypedWindowEvent = nullptr;
-                PFN_XCloseDisplay XCloseDisplay = nullptr;
-                PFN_XCloseIM XCloseIM = nullptr;
-                PFN_XConvertSelection XConvertSelection = nullptr;
-                PFN_XCreateColormap XCreateColormap = nullptr;
-                PFN_XCreateFontCursor XCreateFontCursor = nullptr;
-                PFN_XCreateIC XCreateIC = nullptr;
-                PFN_XCreateRegion XCreateRegion = nullptr;
-                PFN_XCreateWindow XCreateWindow = nullptr;
-                PFN_XDefineCursor XDefineCursor = nullptr;
-                PFN_XDeleteContext XDeleteContext = nullptr;
-                PFN_XDeleteProperty XDeleteProperty = nullptr;
-                PFN_XDestroyIC XDestroyIC = nullptr;
-                PFN_XDestroyRegion XDestroyRegion = nullptr;
-                PFN_XDestroyWindow XDestroyWindow = nullptr;
-                PFN_XDisplayKeycodes XDisplayKeycodes = nullptr;
-                PFN_XEventsQueued XEventsQueued = nullptr;
-                PFN_XFilterEvent XFilterEvent = nullptr;
-                PFN_XFindContext XFindContext = nullptr;
-                PFN_XFlush XFlush = nullptr;
-                PFN_XFree XFree = nullptr;
-                PFN_XGetAtomName XGetAtomName = nullptr;
-                PFN_XFreeColormap XFreeColormap = nullptr;
-                PFN_XFreeCursor XFreeCursor = nullptr;
-                PFN_XFreeEventData XFreeEventData = nullptr;
-                PFN_XGetErrorText XGetErrorText = nullptr;
-                PFN_XGetEventData XGetEventData = nullptr;
-                PFN_XGetICValues XGetICValues = nullptr;
-                PFN_XGetIMValues XGetIMValues = nullptr;
-                PFN_XGetInputFocus XGetInputFocus = nullptr;
-                PFN_XGetKeyboardMapping XGetKeyboardMapping = nullptr;
-                PFN_XGetScreenSaver XGetScreenSaver = nullptr;
-                PFN_XGetSelectionOwner XGetSelectionOwner = nullptr;
-                PFN_XGetVisualInfo XGetVisualInfo = nullptr;
-                PFN_XGetWMNormalHints XGetWMNormalHints = nullptr;
-                PFN_XGetWindowAttributes XGetWindowAttributes = nullptr;
-                PFN_XGetWindowProperty XGetWindowProperty = nullptr;
-                PFN_XGrabPointer XGrabPointer = nullptr;
-                PFN_XIconifyWindow XIconifyWindow = nullptr;
-                PFN_XInitThreads XInitThreads = nullptr;
-                PFN_XInternAtom XInternAtom = nullptr;
-                PFN_XLookupString XLookupString = nullptr;
-                PFN_Xutf8LookupString Xutf8LookupString = nullptr;
-                PFN_Xutf8SetWMProperties Xutf8SetWMProperties = nullptr;
-                PFN_XMapRaised XMapRaised = nullptr;
-                PFN_XMapWindow XMapWindow = nullptr;
-                PFN_XMoveResizeWindow XMoveResizeWindow = nullptr;
-                PFN_XMoveWindow XMoveWindow = nullptr;
-                PFN_XNextEvent XNextEvent = nullptr;
-                PFN_XOpenDisplay XOpenDisplay = nullptr;
-                PFN_XOpenIM XOpenIM = nullptr;
-                PFN_XPeekEvent XPeekEvent = nullptr;
-                PFN_XPending XPending = nullptr;
-                PFN_XQueryExtension XQueryExtension = nullptr;
-                PFN_XQueryPointer XQueryPointer = nullptr;
-                PFN_XQueryTree XQueryTree = nullptr;
-                PFN_XRaiseWindow XRaiseWindow = nullptr;
-                PFN_XRegisterIMInstantiateCallback XRegisterIMInstantiateCallback = nullptr;
-                PFN_XUnregisterIMInstantiateCallback XUnregisterIMInstantiateCallback = nullptr;
-                PFN_XResizeWindow XResizeWindow = nullptr;
-                PFN_XResourceManagerString XResourceManagerString = nullptr;
-                PFN_XrmDestroyDatabase XrmDestroyDatabase = nullptr;
-                PFN_XrmGetResource XrmGetResource = nullptr;
-                PFN_XrmGetStringDatabase XrmGetStringDatabase = nullptr;
-                PFN_XrmInitialize XrmInitialize = nullptr;
-                PFN_XrmUniqueQuark XrmUniqueQuark = nullptr;
-                PFN_XSaveContext XSaveContext = nullptr;
-                PFN_XSelectInput XSelectInput = nullptr;
-                PFN_XSendEvent XSendEvent = nullptr;
-                PFN_XSetClassHint XSetClassHint = nullptr;
-                PFN_XSetErrorHandler XSetErrorHandler = nullptr;
-                PFN_XSetICFocus XSetICFocus = nullptr;
-                PFN_XSetIMValues XSetIMValues = nullptr;
-                PFN_XSetInputFocus XSetInputFocus = nullptr;
-                PFN_XSetLocaleModifiers XSetLocaleModifiers = nullptr;
-                PFN_XSetScreenSaver XSetScreenSaver = nullptr;
-                PFN_XSetSelectionOwner XSetSelectionOwner = nullptr;
-                PFN_XSetWMHints XSetWMHints = nullptr;
-                PFN_XSetWMNormalHints XSetWMNormalHints = nullptr;
-                PFN_XSetWMProtocols XSetWMProtocols = nullptr;
-                PFN_XSupportsLocale XSupportsLocale = nullptr;
-                PFN_XSync XSync = nullptr;
-                PFN_XTranslateCoordinates XTranslateCoordinates = nullptr;
-                PFN_XUndefineCursor XUndefineCursor = nullptr;
-                PFN_XUngrabPointer XUngrabPointer = nullptr;
-                PFN_XUnmapWindow XUnmapWindow = nullptr;
-                PFN_XUnsetICFocus XUnsetICFocus = nullptr;
-                PFN_XVisualIDFromVisual XVisualIDFromVisual = nullptr;
-                PFN_XWarpPointer XWarpPointer = nullptr;
+                dlclose(handle);
+                handle = nullptr;
+            }
+        }
+    };
 
-                bool load();
+    struct xkb_loader
+    {
+        PFN_XkbGetState XkbGetState = nullptr;
+        PFN_XkbQueryExtension XkbQueryExtension = nullptr;
+        PFN_XkbSelectEventDetails XkbSelectEventDetails = nullptr;
+        PFN_XkbSetDetectableAutoRepeat XkbSetDetectableAutoRepeat = nullptr;
 
-                void unload()
-                {
-                    if (handle)
-                    {
-                        dlclose(handle);
-                        handle = nullptr;
-                    }
-                }
-            };
+        void load(void *handle);
+    };
 
-            struct XKBLoader
-            {
-                PFN_XkbGetState XkbGetState = nullptr;
-                PFN_XkbQueryExtension XkbQueryExtension = nullptr;
-                PFN_XkbSelectEventDetails XkbSelectEventDetails = nullptr;
-                PFN_XkbSetDetectableAutoRepeat XkbSetDetectableAutoRepeat = nullptr;
+    struct xi_loader
+    {
+    public:
+        void *handle = nullptr;
 
-                void load(void *handle);
-            };
+        PFN_XIQueryVersion XIQueryVersion = nullptr;
+        PFN_XISelectEvents XISelectEvents = nullptr;
 
-            struct XILoader
-            {
-            public:
-                void *handle = nullptr;
+        bool load();
+    };
 
-                PFN_XIQueryVersion XIQueryVersion = nullptr;
-                PFN_XISelectEvents XISelectEvents = nullptr;
+    class xcursor_loader
+    {
+    public:
+        void *handle = nullptr;
 
-                bool load();
-            };
+        PFN_XcursorImageCreate XcursorImageCreate = nullptr;
+        PFN_XcursorImageDestroy XcursorImageDestroy = nullptr;
+        PFN_XcursorImageLoadCursor XcursorImageLoadCursor = nullptr;
+        PFN_XcursorLibraryLoadCursor XcursorLibraryLoadCursor = nullptr;
 
-            class XCursorLoader
-            {
-            public:
-                void *handle = nullptr;
+        bool load();
+    };
 
-                PFN_XcursorImageCreate XcursorImageCreate = nullptr;
-                PFN_XcursorImageDestroy XcursorImageDestroy = nullptr;
-                PFN_XcursorImageLoadCursor XcursorImageLoadCursor = nullptr;
-                PFN_XcursorLibraryLoadCursor XcursorLibraryLoadCursor = nullptr;
+    class xcb_loader
+    {
+    public:
+        void *handle = nullptr;
 
-                bool load();
-            };
+        PFN_XGetXCBConnection XGetXCBConnection = nullptr;
 
-            class XCBLoader
-            {
-            public:
-                void *handle = nullptr;
+        bool load();
+    };
 
-                PFN_XGetXCBConnection XGetXCBConnection = nullptr;
+    class xrandr_loader
+    {
+    public:
+        void *handle = nullptr;
 
-                bool load();
-            };
+        PFN_XRRAllocGamma XRRAllocGamma = nullptr;
+        PFN_XRRFreeCrtcInfo XRRFreeCrtcInfo = nullptr;
+        PFN_XRRFreeGamma XRRFreeGamma = nullptr;
+        PFN_XRRFreeOutputInfo XRRFreeOutputInfo = nullptr;
+        PFN_XRRFreeScreenResources XRRFreeScreenResources = nullptr;
+        PFN_XRRGetCrtcGamma XRRGetCrtcGamma = nullptr;
+        PFN_XRRGetCrtcGammaSize XRRGetCrtcGammaSize = nullptr;
+        PFN_XRRGetCrtcInfo XRRGetCrtcInfo = nullptr;
+        PFN_XRRGetOutputInfo XRRGetOutputInfo = nullptr;
+        PFN_XRRGetOutputPrimary XRRGetOutputPrimary = nullptr;
+        PFN_XRRGetScreenResourcesCurrent XRRGetScreenResourcesCurrent = nullptr;
+        PFN_XRRQueryExtension XRRQueryExtension = nullptr;
+        PFN_XRRQueryVersion XRRQueryVersion = nullptr;
+        PFN_XRRSelectInput XRRSelectInput = nullptr;
+        PFN_XRRSetCrtcConfig XRRSetCrtcConfig = nullptr;
+        PFN_XRRSetCrtcGamma XRRSetCrtcGamma = nullptr;
+        PFN_XRRUpdateConfiguration XRRUpdateConfiguration = nullptr;
 
-            class RandRLoader
-            {
-            public:
-                void *handle = nullptr;
-
-                PFN_XRRAllocGamma XRRAllocGamma = nullptr;
-                PFN_XRRFreeCrtcInfo XRRFreeCrtcInfo = nullptr;
-                PFN_XRRFreeGamma XRRFreeGamma = nullptr;
-                PFN_XRRFreeOutputInfo XRRFreeOutputInfo = nullptr;
-                PFN_XRRFreeScreenResources XRRFreeScreenResources = nullptr;
-                PFN_XRRGetCrtcGamma XRRGetCrtcGamma = nullptr;
-                PFN_XRRGetCrtcGammaSize XRRGetCrtcGammaSize = nullptr;
-                PFN_XRRGetCrtcInfo XRRGetCrtcInfo = nullptr;
-                PFN_XRRGetOutputInfo XRRGetOutputInfo = nullptr;
-                PFN_XRRGetOutputPrimary XRRGetOutputPrimary = nullptr;
-                PFN_XRRGetScreenResourcesCurrent XRRGetScreenResourcesCurrent = nullptr;
-                PFN_XRRQueryExtension XRRQueryExtension = nullptr;
-                PFN_XRRQueryVersion XRRQueryVersion = nullptr;
-                PFN_XRRSelectInput XRRSelectInput = nullptr;
-                PFN_XRRSetCrtcConfig XRRSetCrtcConfig = nullptr;
-                PFN_XRRSetCrtcGamma XRRSetCrtcGamma = nullptr;
-                PFN_XRRUpdateConfiguration XRRUpdateConfiguration = nullptr;
-
-                bool load();
-            };
-        } // namespace x11
-    } // namespace platform
-} // namespace awin
+        bool load();
+    };
+} // namespace awin::platform::x11

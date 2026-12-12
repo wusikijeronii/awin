@@ -9,7 +9,7 @@ namespace awin::integration
     class AWIN_CLASS_EXPORT create_context final : public agrb::device_present_ctx
     {
     public:
-        create_context(awin::window &window) : _window(window) {}
+        create_context(class window &window) : _window(window) {}
 
         [[nodiscard]] AWIN_EXPORT virtual vk::Result create_surface(vk::Instance &instance, vk::SurfaceKHR &surface,
                                                                     vk::DispatchLoaderDynamic &loader) override;
@@ -18,7 +18,7 @@ namespace awin::integration
                                                             acul::vector<const char *> &dst) override;
 
     private:
-        awin::window &_window;
+        class window &_window;
     };
 } // namespace awin::integration
 

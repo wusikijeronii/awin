@@ -1,6 +1,6 @@
 #include <acul/algorithm.hpp>
-#include <awin/native_access.hpp>
 #include <awin/awin.hpp>
+#include <awin/native_access.hpp>
 #include <fcntl.h>
 #include <linux/input-event-codes.h>
 #include <sys/mman.h>
@@ -28,9 +28,9 @@ namespace awin
     namespace platform::wayland
     {
 
-        static void assign_cursor(WaylandWindowData *window, Cursor::Platform *pd);
+        static void assign_cursor(wayland_window_data *window, cursor::platform *pd);
 
-        static const Monitor *find_monitor_for_output(const Output *output)
+        static const monitor *find_monitor_for_output(const struct output *output)
         {
             if (!output) return get_primary_monitor();
             const auto system_name = acul::format("wl_output:%u", static_cast<unsigned>(output->name_id));
@@ -39,9 +39,9 @@ namespace awin
             return get_primary_monitor();
         }
 
-        static void update_window_monitor_if_needed(WaylandWindowData *window)
+        static void update_window_monitor_if_needed(wayland_window_data *window)
         {
-            if (!window || (window->flags & (WindowFlagBits::maximized | WindowFlagBits::fullscreen))) return;
+            if (!window || (window->flags & (window_flags::maximized | window_flags::fullscreen))) return;
             update_window_monitor(window, find_monitor_for_output(window->output));
         }
 
@@ -62,7 +62,7 @@ namespace awin
             return false;
         }
 
-        static void dispatch_resize_end(WaylandWindowData *window)
+        static void dispatch_resize_end(wayland_window_data *window)
         {
             if (!window->resize_tracker.active)
             {
@@ -73,42 +73,42 @@ namespace awin
             window->resize_tracker.active = false;
             window->resize_tracker.candidate = false;
             window->resize_tracker.platform_active = false;
-            set_window_state_flag(window->state_flags, WindowStateFlagBits::active_resizing, false);
-            set_window_state_flag(window->state_flags, WindowStateFlagBits::accepts_surface_update,
-                                  window->state_flags & WindowStateFlagBits::focused);
-            acul::events::dispatch_event_group<ResizeEvent>(
-                g_env->events.resize, window->owner, window->resize_tracker.last_dimensions,
-                ResizeFlagBits::repeat | ResizeFlagBits::repeat_end);
+            set_window_state_flag(window->state_flags, window_state_flags::active_resizing, false);
+            set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update,
+                                  window->state_flags & window_state_flags::focused);
+            acul::events::dispatch_event_group<resize_event>(g_env->events.resize, window->owner,
+                                                             window->resize_tracker.last_dimensions,
+                                                             resize_flags::repeat | resize_flags::repeat_end);
         }
 
-        static void dispatch_tracked_resize(WaylandWindowData *window, acul::ipoint32 dimensions,
+        static void dispatch_tracked_resize(wayland_window_data *window, acul::ipoint32 dimensions,
                                             bool platform_resizing)
         {
-            ResizeFlags flags = ResizeFlagBits::none;
+            resize_flags flags = resize_flags::none;
             if (!platform_resizing && !window->resize_tracker.active && !window->resize_tracker.candidate)
             {
                 window->resize_tracker.candidate = true;
                 window->resize_tracker.last_time = get_time();
                 window->resize_tracker.last_dimensions = dimensions;
-                acul::events::dispatch_event_group<ResizeEvent>(g_env->events.resize, window->owner, dimensions,
-                                                                flags);
+                acul::events::dispatch_event_group<resize_event>(g_env->events.resize, window->owner, dimensions,
+                                                                 flags);
                 return;
             }
 
-            flags = ResizeFlagBits::repeat;
+            flags = resize_flags::repeat;
             if (!window->resize_tracker.active)
             {
                 window->resize_tracker.active = true;
-                set_window_state_flag(window->state_flags, WindowStateFlagBits::active_resizing, true);
-                set_window_state_flag(window->state_flags, WindowStateFlagBits::accepts_surface_update, false);
-                flags |= ResizeFlagBits::repeat_begin;
+                set_window_state_flag(window->state_flags, window_state_flags::active_resizing, true);
+                set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update, false);
+                flags |= resize_flags::repeat_begin;
             }
             if (window->resize_tracker.candidate) window->resize_tracker.candidate = false;
 
             if (platform_resizing) window->resize_tracker.platform_active = true;
             window->resize_tracker.last_time = get_time();
             window->resize_tracker.last_dimensions = dimensions;
-            acul::events::dispatch_event_group<ResizeEvent>(g_env->events.resize, window->owner, dimensions, flags);
+            acul::events::dispatch_event_group<resize_event>(g_env->events.resize, window->owner, dimensions, flags);
         }
 
         static void tick_resize_trackers()
@@ -130,11 +130,11 @@ namespace awin
         static void pointer_handle_enter(void *user_data, wl_pointer *pointer, u32 serial, wl_surface *surface,
                                          wl_fixed_t sx, wl_fixed_t sy)
         {
-            // Happens in the case we just destroyed the surface.
+            // happens in the case we just destroyed the surface.
             if (!surface) return;
             if (wl_proxy_get_tag((wl_proxy *)surface) != &g_ctx->tag) return;
 
-            WaylandWindowData *wl_data = (WaylandWindowData *)wl_surface_get_user_data(surface);
+            wayland_window_data *wl_data = (wayland_window_data *)wl_surface_get_user_data(surface);
 
             g_ctx->serial = serial;
             g_ctx->pointer_enter_serial = serial;
@@ -144,10 +144,9 @@ namespace awin
             {
                 wl_data->hovered = true;
                 if (wl_data->cursor) assign_cursor(wl_data, get_cursor_pd(wl_data->cursor));
-                acul::events::dispatch_event_group<MouseEnterEvent>(g_env->events.mouse_enter, wl_data->owner, true);
+                acul::events::dispatch_event_group<mouse_enter_event>(g_env->events.mouse_enter, wl_data->owner, true);
             }
-            else if (wl_data->fallback.decorations)
-                wl_data->fallback.focus = surface;
+            else if (wl_data->fallback.decorations) wl_data->fallback.focus = surface;
         }
 
         static void pointer_handle_leave(void *user_data, wl_pointer *pointer, u32 serial, wl_surface *surface)
@@ -165,10 +164,9 @@ namespace awin
             if (wl_data->hovered)
             {
                 wl_data->hovered = false;
-                acul::events::dispatch_event_group<MouseEnterEvent>(g_env->events.mouse_enter, wl_data->owner, false);
+                acul::events::dispatch_event_group<mouse_enter_event>(g_env->events.mouse_enter, wl_data->owner, false);
             }
-            else if (wl_data->fallback.decorations)
-                wl_data->fallback.focus = NULL;
+            else if (wl_data->fallback.decorations) wl_data->fallback.focus = NULL;
         }
 
         static void pointer_handle_motion(void *user_data, wl_pointer *pointer, u32 time, wl_fixed_t sx, wl_fixed_t sy)
@@ -183,8 +181,8 @@ namespace awin
             if (wl_data->hovered)
             {
                 g_ctx->cursor_previous_name = NULL;
-                acul::events::dispatch_event_group<PosEvent>(g_env->events.mouse_move, event_id::mouse_move,
-                                                             wl_data->owner, cursor_pos);
+                acul::events::dispatch_event_group<pos_event>(g_env->events.mouse_move, event_id::mouse_move,
+                                                              wl_data->owner, cursor_pos);
                 return;
             }
 
@@ -192,7 +190,7 @@ namespace awin
             {
                 const char *cursor_name = "left_ptr";
 
-                if (wl_data->flags & WindowFlagBits::resizable)
+                if (wl_data->flags & window_flags::resizable)
                 {
                     if (wl_data->fallback.focus == wl_data->fallback.top.surface)
                     {
@@ -204,12 +202,9 @@ namespace awin
                         cursor_name = cursor_pos.y < AWIN_BORDER_SIZE ? "ne-resize" : "e-resize";
                     else if (wl_data->fallback.focus == wl_data->fallback.bottom.surface)
                     {
-                        if (cursor_pos.x < AWIN_BORDER_SIZE)
-                            cursor_name = "sw-resize";
-                        else if (cursor_pos.x > wl_data->dimenstions.x + AWIN_BORDER_SIZE)
-                            cursor_name = "se-resize";
-                        else
-                            cursor_name = "s-resize";
+                        if (cursor_pos.x < AWIN_BORDER_SIZE) cursor_name = "sw-resize";
+                        else if (cursor_pos.x > wl_data->dimenstions.x + AWIN_BORDER_SIZE) cursor_name = "se-resize";
+                        else cursor_name = "s-resize";
                     }
                 }
 
@@ -221,7 +216,7 @@ namespace awin
 
                     if (wl_data->buffer_scale > 1 && g_ctx->cursor_theme_hi_dpi)
                     {
-                        // We only support up to scale=2 for now, since libwayland-cursor
+                        // we only support up to scale=2 for now, since libwayland-cursor
                         // requires us to load a different theme for each size.
                         scale = 2;
                         theme = g_ctx->cursor_theme_hi_dpi;
@@ -258,9 +253,10 @@ namespace awin
             if (wl_data->hovered)
             {
                 g_ctx->serial = serial;
-                acul::events::dispatch_event_group<MouseClickEvent>(
-                    g_env->events.mouse_click, wl_data->owner, static_cast<io::MouseKey>(button - BTN_LEFT),
-                    state == WL_POINTER_BUTTON_STATE_PRESSED ? io::KeyPressState::press : io::KeyPressState::release);
+                acul::events::dispatch_event_group<mouse_click_event>(
+                    g_env->events.mouse_click, wl_data->owner, static_cast<io::mouse_key>(button - BTN_LEFT),
+                    state == WL_POINTER_BUTTON_STATE_PRESSED ? io::key_press_state::press
+                                                             : io::key_press_state::release);
                 return;
             }
 
@@ -272,10 +268,8 @@ namespace awin
 
                     if (wl_data->fallback.focus == wl_data->fallback.top.surface)
                     {
-                        if (wl_data->cursor_pos.y < AWIN_BORDER_SIZE)
-                            edges = XDG_TOPLEVEL_RESIZE_EDGE_TOP;
-                        else
-                            xdg_toplevel_move(wl_data->xdg.toplevel, g_ctx->seat, serial);
+                        if (wl_data->cursor_pos.y < AWIN_BORDER_SIZE) edges = XDG_TOPLEVEL_RESIZE_EDGE_TOP;
+                        else xdg_toplevel_move(wl_data->xdg.toplevel, g_ctx->seat, serial);
                     }
                     else if (wl_data->fallback.focus == wl_data->fallback.left.surface)
                         edges = wl_data->cursor_pos.y < AWIN_BORDER_SIZE ? XDG_TOPLEVEL_RESIZE_EDGE_TOP_LEFT
@@ -285,12 +279,10 @@ namespace awin
                                                                          : XDG_TOPLEVEL_RESIZE_EDGE_RIGHT;
                     else if (wl_data->fallback.focus == wl_data->fallback.bottom.surface)
                     {
-                        if (wl_data->cursor_pos.x < AWIN_BORDER_SIZE)
-                            edges = XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_LEFT;
+                        if (wl_data->cursor_pos.x < AWIN_BORDER_SIZE) edges = XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_LEFT;
                         else if (wl_data->cursor_pos.x > wl_data->dimenstions.x + AWIN_BORDER_SIZE)
                             edges = XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM_RIGHT;
-                        else
-                            edges = XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM;
+                        else edges = XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM;
                     }
                     if (edges != XDG_TOPLEVEL_RESIZE_EDGE_NONE)
                         xdg_toplevel_resize(wl_data->xdg.toplevel, g_ctx->seat, serial, edges);
@@ -308,11 +300,11 @@ namespace awin
 
             // NOTE: 10 units of motion per mouse wheel step seems to be a common ratio
             if (axis == WL_POINTER_AXIS_HORIZONTAL_SCROLL)
-                acul::events::dispatch_event_group<ScrollEvent>(g_env->events.scroll, window_data->owner,
-                                                                -wl_fixed_to_double(value) / 10.0, 0.0);
+                acul::events::dispatch_event_group<scroll_event>(g_env->events.scroll, window_data->owner,
+                                                                 -wl_fixed_to_double(value) / 10.0, 0.0);
             else if (axis == WL_POINTER_AXIS_VERTICAL_SCROLL)
-                acul::events::dispatch_event_group<ScrollEvent>(g_env->events.scroll, window_data->owner, 0.0,
-                                                                -wl_fixed_to_double(value) / 10.0);
+                acul::events::dispatch_event_group<scroll_event>(g_env->events.scroll, window_data->owner, 0.0,
+                                                                 -wl_fixed_to_double(value) / 10.0);
         }
 
         static const struct wl_pointer_listener pointer_listener = {
@@ -362,7 +354,7 @@ namespace awin
                 return;
             }
 
-            // Look up the preferred locale, falling back to "C" as default.
+            // look up the preferred locale, falling back to "C" as default.
             locale = getenv("LC_ALL");
             if (!locale) locale = getenv("LC_CTYPE");
             if (!locale) locale = getenv("LANG");
@@ -373,63 +365,59 @@ namespace awin
             {
                 compose_state = xkb_compose_state_new(compose_table, XKB_COMPOSE_STATE_NO_FLAGS);
                 xkb_compose_table_unref(compose_table);
-                if (compose_state)
-                    g_ctx->xkb.compose_state = compose_state;
-                else
-                    AWIN_LOG_ERROR("failed to create XKB compose state");
+                if (compose_state) g_ctx->xkb.compose_state = compose_state;
+                else AWIN_LOG_ERROR("failed to create XKB compose state");
             }
-            else
-                AWIN_LOG_ERROR("failed to create XKB compose table");
+            else AWIN_LOG_ERROR("failed to create XKB compose table");
 
             xkb_keymap_unref(g_ctx->xkb.keymap);
             xkb_state_unref(g_ctx->xkb.state);
             g_ctx->xkb.keymap = keymap;
             g_ctx->xkb.state = state;
 
-            g_ctx->xkb.control_index = xkb_keymap_mod_get_index(g_ctx->xkb.keymap, "Control");
-            g_ctx->xkb.alt_index = xkb_keymap_mod_get_index(g_ctx->xkb.keymap, "Mod1");
-            g_ctx->xkb.shift_index = xkb_keymap_mod_get_index(g_ctx->xkb.keymap, "Shift");
-            g_ctx->xkb.super_index = xkb_keymap_mod_get_index(g_ctx->xkb.keymap, "Mod4");
-            g_ctx->xkb.caps_lock_index = xkb_keymap_mod_get_index(g_ctx->xkb.keymap, "Lock");
-            g_ctx->xkb.num_lock_index = xkb_keymap_mod_get_index(g_ctx->xkb.keymap, "Mod2");
+            g_ctx->xkb.control_index = xkb_keymap_mod_get_index(g_ctx->xkb.keymap, "control");
+            g_ctx->xkb.alt_index = xkb_keymap_mod_get_index(g_ctx->xkb.keymap, "mod1");
+            g_ctx->xkb.shift_index = xkb_keymap_mod_get_index(g_ctx->xkb.keymap, "shift");
+            g_ctx->xkb.super_index = xkb_keymap_mod_get_index(g_ctx->xkb.keymap, "mod4");
+            g_ctx->xkb.caps_lock_index = xkb_keymap_mod_get_index(g_ctx->xkb.keymap, "lock");
+            g_ctx->xkb.num_lock_index = xkb_keymap_mod_get_index(g_ctx->xkb.keymap, "mod2");
         }
 
         static void relative_pointer_handle_motion(void *user_data, zwp_relative_pointer_v1 *, u32 time_hi, u32 time_lo,
                                                    wl_fixed_t dx, wl_fixed_t dy, wl_fixed_t, wl_fixed_t)
         {
-            WaylandWindowData *window = static_cast<WaylandWindowData *>(user_data);
-            acul::ipoint32 delta = {static_cast<i32>(wl_fixed_to_double(dx)),
-                                        static_cast<i32>(wl_fixed_to_double(dy))};
-            acul::events::dispatch_event_group<PosEvent>(g_env->events.mouse_move_delta, event_id::mouse_move_delta,
-                                                         window->owner, delta);
+            wayland_window_data *window = static_cast<wayland_window_data *>(user_data);
+            acul::ipoint32 delta = {static_cast<i32>(wl_fixed_to_double(dx)), static_cast<i32>(wl_fixed_to_double(dy))};
+            acul::events::dispatch_event_group<pos_event>(g_env->events.mouse_move_delta, event_id::mouse_move_delta,
+                                                          window->owner, delta);
         }
 
         static const struct zwp_relative_pointer_v1_listener relative_pointer_listener = {
             .relative_motion = relative_pointer_handle_motion};
 
-        void disable_relative_pointer(WaylandWindowData *window)
+        void disable_relative_pointer(wayland_window_data *window)
         {
             if (!window->relative_pointer) return;
             zwp_relative_pointer_v1_destroy(window->relative_pointer);
             window->relative_pointer = nullptr;
         }
 
-        inline void mark_focus_window(WaylandWindowData *window)
+        inline void mark_focus_window(wayland_window_data *window)
         {
-            set_window_state_flag(window->state_flags, WindowStateFlagBits::focused, true);
-            set_window_state_flag(window->state_flags, WindowStateFlagBits::accepts_surface_update, true);
-            acul::events::dispatch_event_group<FocusEvent>(g_env->events.focus, window->owner, true);
+            set_window_state_flag(window->state_flags, window_state_flags::focused, true);
+            set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update, true);
+            acul::events::dispatch_event_group<focus_event>(g_env->events.focus, window->owner, true);
             if (!g_ctx->relative_pointer_manager || window->relative_pointer) return;
             window->relative_pointer =
                 zwp_relative_pointer_manager_v1_get_relative_pointer(g_ctx->relative_pointer_manager, g_ctx->pointer);
             zwp_relative_pointer_v1_add_listener(window->relative_pointer, &relative_pointer_listener, window);
         }
 
-        inline void unmark_focus_window(WaylandWindowData *window)
+        inline void unmark_focus_window(wayland_window_data *window)
         {
-            set_window_state_flag(window->state_flags, WindowStateFlagBits::focused, false);
-            set_window_state_flag(window->state_flags, WindowStateFlagBits::accepts_surface_update, false);
-            acul::events::dispatch_event_group<FocusEvent>(g_env->events.focus, window->owner, false);
+            set_window_state_flag(window->state_flags, window_state_flags::focused, false);
+            set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update, false);
+            acul::events::dispatch_event_group<focus_event>(g_env->events.focus, window->owner, false);
             if (!window->relative_pointer) return;
             zwp_relative_pointer_v1_destroy(window->relative_pointer);
             window->relative_pointer = nullptr;
@@ -438,10 +426,10 @@ namespace awin
         static void keyboard_handle_enter(void *user_data, wl_keyboard *keyboard, u32 serial, wl_surface *surface,
                                           wl_array *keys)
         {
-            // Happens in the case we just destroyed the surface.
+            // happens in the case we just destroyed the surface.
             if (!surface || (wl_proxy_get_tag((wl_proxy *)surface) != &g_ctx->tag)) return;
 
-            auto *wl_data = (WaylandWindowData *)wl_surface_get_user_data(surface);
+            auto *wl_data = (wayland_window_data *)wl_surface_get_user_data(surface);
             if (surface != wl_data->surface) return;
 
             g_ctx->serial = serial;
@@ -479,7 +467,7 @@ namespace awin
             }
         }
 
-        static void input_text(WindowData *window_data, u32 scancode)
+        static void input_text(window_data *window_data, u32 scancode)
         {
             const xkb_keysym_t *keysyms;
             const xkb_keycode_t keycode = scancode + 8;
@@ -489,8 +477,8 @@ namespace awin
                 const xkb_keysym_t keysym = compose_symbol(keysyms[0]);
                 const u32 codepoint = xkb_keysym_to_utf32(keysym);
                 if (codepoint != 0)
-                    acul::events::dispatch_event_group<CharInputEvent>(g_env->events.char_input, window_data->owner,
-                                                                       codepoint);
+                    acul::events::dispatch_event_group<char_input_event>(g_env->events.char_input, window_data->owner,
+                                                                         codepoint);
             }
         }
 
@@ -500,22 +488,20 @@ namespace awin
             auto *window_data = g_ctx->keyboard_focus;
             if (!window_data) return;
 
-            const io::KeyPressState action =
-                state == WL_KEYBOARD_KEY_STATE_PRESSED ? io::KeyPressState::press : io::KeyPressState::release;
+            const io::key_press_state action =
+                state == WL_KEYBOARD_KEY_STATE_PRESSED ? io::key_press_state::press : io::key_press_state::release;
             g_ctx->serial = serial;
             itimerspec timer = {{0}};
 
-            if (action == io::KeyPressState::press)
+            if (action == io::key_press_state::press)
             {
                 const xkb_keycode_t keycode = scancode + 8;
 
                 if (xkb_keymap_key_repeats(g_ctx->xkb.keymap, keycode) && g_ctx->key_repeat_rate > 0)
                 {
                     g_ctx->key_repeat_scancode = scancode;
-                    if (g_ctx->key_repeat_rate > 1)
-                        timer.it_interval.tv_nsec = 1000000000 / g_ctx->key_repeat_rate;
-                    else
-                        timer.it_interval.tv_sec = 1;
+                    if (g_ctx->key_repeat_rate > 1) timer.it_interval.tv_nsec = 1000000000 / g_ctx->key_repeat_rate;
+                    else timer.it_interval.tv_sec = 1;
 
                     timer.it_value.tv_sec = g_ctx->key_repeat_delay / 1000;
                     timer.it_value.tv_nsec = (g_ctx->key_repeat_delay % 1000) * 1000000;
@@ -524,11 +510,11 @@ namespace awin
 
             timerfd_settime(g_ctx->key_repeat_timer_fd, 0, &timer, NULL);
             const auto key = g_ctx->keymap.find(scancode);
-            io::KeyMode mods = g_ctx->xkb.modifiers;
-            if (key != io::Key::unknown) sync_mods_by_key(key, mods);
+            io::key_mode mods = g_ctx->xkb.modifiers;
+            if (key != io::key::unknown) sync_mods_by_key(key, mods);
             input_key(window_data, key, action, mods);
 
-            if (action == io::KeyPressState::press) input_text(window_data, scancode);
+            if (action == io::key_press_state::press) input_text(window_data, scancode);
         }
 
         static void keyboard_handle_modifiers(void *user_data, wl_keyboard *keyboard, u32 serial, u32 mods_depressed,
@@ -544,14 +530,14 @@ namespace awin
             struct
             {
                 xkb_mod_index_t index;
-                i8 bit;
+                io::key_mode::enum_type bit;
             } modifiers[] = {
-                {g_ctx->xkb.control_index, io::KeyModeBits::control},
-                {g_ctx->xkb.alt_index, io::KeyModeBits::alt},
-                {g_ctx->xkb.shift_index, io::KeyModeBits::shift},
-                {g_ctx->xkb.super_index, io::KeyModeBits::super},
-                {g_ctx->xkb.caps_lock_index, io::KeyModeBits::caps_lock},
-                {g_ctx->xkb.num_lock_index, io::KeyModeBits::num_lock},
+                {g_ctx->xkb.control_index, io::key_mode::control},
+                {g_ctx->xkb.alt_index, io::key_mode::alt},
+                {g_ctx->xkb.shift_index, io::key_mode::shift},
+                {g_ctx->xkb.super_index, io::key_mode::super},
+                {g_ctx->xkb.caps_lock_index, io::key_mode::caps_lock},
+                {g_ctx->xkb.num_lock_index, io::key_mode::num_lock},
             };
 
             for (size_t i = 0; i < sizeof(modifiers) / sizeof(modifiers[0]); i++)
@@ -612,10 +598,8 @@ namespace awin
             {
                 if (info.offer != offer) continue;
 
-                if (strcmp(mime_type, "text/plain;charset=utf-8") == 0)
-                    info.text_plain_utf8 = true;
-                else if (strcmp(mime_type, "text/uri-list") == 0)
-                    info.text_uri_list = true;
+                if (strcmp(mime_type, "text/plain;charset=utf-8") == 0) info.text_plain_utf8 = true;
+                else if (strcmp(mime_type, "text/uri-list") == 0) info.text_uri_list = true;
                 break;
             }
         }
@@ -654,10 +638,8 @@ namespace awin
             {
                 if (g_ctx->offers[i].offer == offer)
                 {
-                    if (g_ctx->offers[i].text_plain_utf8)
-                        g_ctx->selection_offer = offer;
-                    else
-                        wl_data_offer_destroy(offer);
+                    if (g_ctx->offers[i].text_plain_utf8) g_ctx->selection_offer = offer;
+                    else wl_data_offer_destroy(offer);
 
                     g_ctx->offers[i] = g_ctx->offers.back();
                     g_ctx->offers.pop_back();
@@ -679,11 +661,11 @@ namespace awin
         void fractional_scale_handle_preferred_scale(void *user_data, wp_fractional_scale_v1 *fractional_scale,
                                                      u32 numerator)
         {
-            auto *window = (WaylandWindowData *)user_data;
+            auto *window = (wayland_window_data *)user_data;
 
             window->scaling_numerator = numerator;
             const f32 dpi = numerator / 120.f;
-            acul::events::dispatch_event_group<DpiChangedEvent>(g_env->events.dpi_changed, window->owner, dpi, dpi);
+            acul::events::dispatch_event_group<dpi_change_event>(g_env->events.dpi_changed, window->owner, dpi, dpi);
         }
 
         const struct wp_fractional_scale_v1_listener fractional_scale_listener = {
@@ -693,7 +675,7 @@ namespace awin
         static void xdg_top_level_handle_configure(void *user_data, xdg_toplevel *toplevel, i32 width, i32 height,
                                                    wl_array *states)
         {
-            auto *window = (WaylandWindowData *)user_data;
+            auto *window = (wayland_window_data *)user_data;
 
             window->pending = {};
 
@@ -706,10 +688,10 @@ namespace awin
                 switch (state)
                 {
                     case XDG_TOPLEVEL_STATE_MAXIMIZED:
-                        window->pending.flags |= WindowFlagBits::maximized;
+                        window->pending.flags |= window_flags::maximized;
                         break;
                     case XDG_TOPLEVEL_STATE_FULLSCREEN:
-                        window->pending.flags |= WindowFlagBits::fullscreen;
+                        window->pending.flags |= window_flags::fullscreen;
                         break;
                     case XDG_TOPLEVEL_STATE_ACTIVATED:
                         window->pending.activated = true;
@@ -729,23 +711,21 @@ namespace awin
                     window->pending.dimensions.x = acul::max(0, width - AWIN_BORDER_SIZE * 2);
                     window->pending.dimensions.y = acul::max(0, height - AWIN_BORDER_SIZE - AWIN_CAPTION_HEIGHT);
                 }
-                else
-                    window->pending.dimensions = {width, height};
+                else window->pending.dimensions = {width, height};
             }
-            else
-                window->pending.dimensions = window->dimenstions;
+            else window->pending.dimensions = window->dimenstions;
         }
 
         static void xdg_toplevel_handle_close(void *user_data, xdg_toplevel *toplevel)
         {
-            auto *window = (WaylandWindowData *)user_data;
-            set_window_state_flag(window->state_flags, WindowStateFlagBits::ready_to_close, true);
+            auto *window = (wayland_window_data *)user_data;
+            set_window_state_flag(window->state_flags, window_state_flags::ready_to_close, true);
         }
 
         static const struct xdg_toplevel_listener xdg_toplevel_listener = {xdg_top_level_handle_configure,
                                                                            xdg_toplevel_handle_close};
 
-        static bool resize_window(WaylandWindowData *window, acul::point<int> dimensions)
+        static bool resize_window(wayland_window_data *window, acul::point<int> dimensions)
         {
             dimensions.x = acul::max(dimensions.x, 1);
             dimensions.y = acul::max(dimensions.y, 1);
@@ -779,7 +759,7 @@ namespace awin
 
         static void xdg_surface_handle_configure(void *user_data, xdg_surface *surface, u32 serial)
         {
-            auto *window = (WaylandWindowData *)user_data;
+            auto *window = (wayland_window_data *)user_data;
             xdg_surface_ack_configure(surface, serial);
 
             const bool is_pending_activated = window->pending.activated;
@@ -789,30 +769,29 @@ namespace awin
                 if (!window->activated) xdg_toplevel_set_minimized(window->xdg.toplevel);
             }
 
-            const bool is_pending_maximized = window->pending.flags & WindowFlagBits::maximized;
-            const bool is_maximized = window->flags & WindowFlagBits::maximized;
+            const bool is_pending_maximized = window->pending.flags & window_flags::maximized;
+            const bool is_maximized = window->flags & window_flags::maximized;
             if (is_maximized != is_pending_maximized)
             {
-                window->flags = is_pending_maximized ? (window->flags | WindowFlagBits::maximized)
-                                                     : (window->flags & ~WindowFlagBits::maximized);
-                acul::events::dispatch_event_group<StateEvent>(g_env->events.maximize, event_id::maximize,
-                                                               window->owner, is_pending_maximized);
+                window->flags = is_pending_maximized ? (window->flags | window_flags::maximized)
+                                                     : (window->flags & ~window_flags::maximized);
+                acul::events::dispatch_event_group<state_event>(g_env->events.maximize, event_id::maximize,
+                                                                window->owner, is_pending_maximized);
             }
-            const bool is_pending_fullscreen = window->pending.flags & WindowFlagBits::fullscreen;
-            window->flags = is_pending_fullscreen ? (window->flags | WindowFlagBits::fullscreen)
-                                                  : (window->flags & ~WindowFlagBits::fullscreen);
+            const bool is_pending_fullscreen = window->pending.flags & window_flags::fullscreen;
+            window->flags = is_pending_fullscreen ? (window->flags | window_flags::fullscreen)
+                                                  : (window->flags & ~window_flags::fullscreen);
 
             if (resize_window(window, window->pending.dimensions))
                 dispatch_tracked_resize(window, window->pending.dimensions, window->pending.resizing);
-            if (!window->pending.resizing && window->resize_tracker.platform_active)
-                dispatch_resize_end(window);
+            if (!window->pending.resizing && window->resize_tracker.platform_active) dispatch_resize_end(window);
         }
 
         static const struct xdg_surface_listener xdg_surface_listener = {xdg_surface_handle_configure};
 
         void libdecor_frame_handle_configure(libdecor_frame *frame, libdecor_configuration *config, void *user_data)
         {
-            WaylandWindowData *window = (WaylandWindowData *)user_data;
+            wayland_window_data *window = (wayland_window_data *)user_data;
             acul::point<int> size;
 
             enum libdecor_window_state window_state;
@@ -826,9 +805,9 @@ namespace awin
             }
             else
             {
-                fullscreen = window->flags & WindowFlagBits::fullscreen;
+                fullscreen = window->flags & window_flags::fullscreen;
                 activated = window->activated;
-                maximized = window->flags & WindowFlagBits::maximized;
+                maximized = window->flags & window_flags::maximized;
             }
 
             if (!libdecor_configuration_get_content_size(config, frame, &size.x, &size.y)) size = window->dimenstions;
@@ -839,18 +818,18 @@ namespace awin
 
             window->activated = activated;
 
-            if ((window->flags & WindowFlagBits::maximized) != maximized)
+            if ((window->flags & window_flags::maximized) != maximized)
             {
-                window->flags = maximized ? (window->flags | WindowFlagBits::maximized)
-                                          : (window->flags & ~WindowFlagBits::maximized);
-                acul::events::dispatch_event_group<StateEvent>(g_env->events.maximize, event_id::maximize,
-                                                               window->owner, maximized);
+                window->flags =
+                    maximized ? (window->flags | window_flags::maximized) : (window->flags & ~window_flags::maximized);
+                acul::events::dispatch_event_group<state_event>(g_env->events.maximize, event_id::maximize,
+                                                                window->owner, maximized);
             }
 
-            window->flags = fullscreen ? (window->flags | WindowFlagBits::fullscreen)
-                                       : (window->flags & ~WindowFlagBits::fullscreen);
+            window->flags =
+                fullscreen ? (window->flags | window_flags::fullscreen) : (window->flags & ~window_flags::fullscreen);
 
-            if (!(window->flags & WindowFlagBits::hidden)) window->flags &= ~WindowFlagBits::hidden;
+            if (!(window->flags & window_flags::hidden)) window->flags &= ~window_flags::hidden;
 
             if (resize_window(window, size)) dispatch_tracked_resize(window, window->dimenstions, false);
             wl_surface_commit(window->surface);
@@ -858,13 +837,13 @@ namespace awin
 
         void libdecor_frame_handle_close(libdecor_frame *frame, void *user_data)
         {
-            WaylandWindowData *window = (WaylandWindowData *)user_data;
-            set_window_state_flag(window->state_flags, WindowStateFlagBits::ready_to_close, true);
+            wayland_window_data *window = (wayland_window_data *)user_data;
+            set_window_state_flag(window->state_flags, window_state_flags::ready_to_close, true);
         }
 
         void libdecor_frame_handle_commit(libdecor_frame *frame, void *user_data)
         {
-            WaylandWindowData *window = (WaylandWindowData *)user_data;
+            wayland_window_data *window = (wayland_window_data *)user_data;
             wl_surface_commit(window->surface);
         }
 
@@ -874,7 +853,7 @@ namespace awin
             libdecor_frame_handle_configure, libdecor_frame_handle_close, libdecor_frame_handle_commit,
             libdecor_frame_handle_dismiss_popup};
 
-        static void set_idle_inhibitor(WaylandWindowData *wl_data, bool enable)
+        static void set_idle_inhibitor(wayland_window_data *wl_data, bool enable)
         {
             if (enable && !wl_data->idle_inhibitor && g_ctx->idle_inhibit_manager)
             {
@@ -889,9 +868,9 @@ namespace awin
             }
         }
 
-        static bool create_libdecor_frame(WaylandWindowData *window)
+        static bool create_libdecor_frame(wayland_window_data *window)
         {
-            // Allow libdecor to finish initialization of itself and its plugin
+            // allow libdecor to finish initialization of itself and its plugin
             while (!g_ctx->libdecor.ready) wait_events();
 
             window->libdecor_frame =
@@ -913,18 +892,18 @@ namespace awin
                 libdecor_frame_set_min_content_size(window->libdecor_frame, window->resize_limit.x,
                                                     window->resize_limit.y);
 
-            if (!(window->flags & WindowFlagBits::resizable))
+            if (!(window->flags & window_flags::resizable))
                 libdecor_frame_unset_capabilities(window->libdecor_frame, LIBDECOR_ACTION_RESIZE);
 
-            if (window->flags & WindowFlagBits::fullscreen)
+            if (window->flags & window_flags::fullscreen)
             {
                 libdecor_frame_set_fullscreen(window->libdecor_frame, NULL);
                 set_idle_inhibitor(window, true);
             }
             else
             {
-                if (window->flags & WindowFlagBits::maximized) libdecor_frame_set_maximized(window->libdecor_frame);
-                if (!(window->flags & WindowFlagBits::decorated))
+                if (window->flags & window_flags::maximized) libdecor_frame_set_maximized(window->libdecor_frame);
+                if (!(window->flags & window_flags::decorated))
                     libdecor_frame_set_visibility(window->libdecor_frame, false);
                 set_idle_inhibitor(window, false);
             }
@@ -934,13 +913,12 @@ namespace awin
             return true;
         }
 
-        static void update_xdg_size_limits(WaylandWindowData *window)
+        static void update_xdg_size_limits(wayland_window_data *window)
         {
             acul::point<int> limit;
-            if (window->flags & WindowFlagBits::resizable)
+            if (window->flags & window_flags::resizable)
             {
-                if (window->resize_limit.x == 0 || window->resize_limit.y == 0)
-                    limit = {0, 0};
+                if (window->resize_limit.x == 0 || window->resize_limit.y == 0) limit = {0, 0};
                 else
                 {
                     limit = window->resize_limit;
@@ -948,13 +926,12 @@ namespace awin
                         limit += {AWIN_BORDER_SIZE * 2, AWIN_CAPTION_HEIGHT + AWIN_BORDER_SIZE};
                 }
             }
-            else
-                limit = window->dimenstions;
+            else limit = window->dimenstions;
 
             xdg_toplevel_set_min_size(window->xdg.toplevel, limit.x, limit.y);
         }
 
-        static void create_fallback_edge(WaylandWindowData *window, FallbackEdgeWayland *edge, wl_surface *parent,
+        static void create_fallback_edge(wayland_window_data *window, fallback_edge_wayland *edge, wl_surface *parent,
                                          wl_buffer *buffer, acul::point<int> pos, acul::point<int> size)
         {
             edge->surface = wl_compositor_create_surface(g_ctx->compositor);
@@ -991,8 +968,7 @@ namespace awin
             int ret;
 
             fd = memfd_create("awin-shared", MFD_CLOEXEC | MFD_ALLOW_SEALING);
-            if (fd >= 0)
-                fcntl(fd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_SEAL);
+            if (fd >= 0) fcntl(fd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_SEAL);
             else
             {
                 path = getenv("XDG_RUNTIME_DIR");
@@ -1019,7 +995,7 @@ namespace awin
             return fd;
         }
 
-        static wl_buffer *create_shm_buffer(const Image *image)
+        static wl_buffer *create_shm_buffer(const image *image)
         {
             const int stride = image->dimenstions.x * 4;
             const int length = image->dimenstions.x * image->dimenstions.y * 4;
@@ -1063,10 +1039,10 @@ namespace awin
             return buffer;
         }
 
-        static void create_fallback_decorations(WaylandWindowData *window)
+        static void create_fallback_decorations(wayland_window_data *window)
         {
             unsigned char data[] = {224, 224, 224, 255};
-            const Image image = {{1, 1}, data};
+            const image image = {{1, 1}, data};
 
             if (!g_ctx->viewporter) return;
 
@@ -1088,7 +1064,7 @@ namespace awin
             window->fallback.decorations = true;
         }
 
-        static void destroy_fallback_edge(FallbackEdgeWayland *edge)
+        static void destroy_fallback_edge(fallback_edge_wayland *edge)
         {
             if (edge->subsurface) wl_subsurface_destroy(edge->subsurface);
             if (edge->surface) wl_surface_destroy(edge->surface);
@@ -1099,7 +1075,7 @@ namespace awin
             edge->viewport = NULL;
         }
 
-        static void destroy_fallback_decorations(WaylandWindowData *window)
+        static void destroy_fallback_decorations(wayland_window_data *window)
         {
             window->fallback.decorations = false;
             destroy_fallback_edge(&window->fallback.top);
@@ -1110,21 +1086,20 @@ namespace awin
 
         static void xdg_decoration_handle_configure(void *user_data, zxdg_toplevel_decoration_v1 *decoration, u32 mode)
         {
-            WaylandWindowData *window = (WaylandWindowData *)user_data;
+            wayland_window_data *window = (wayland_window_data *)user_data;
             window->xdg.decoration_mode = mode;
             if (mode == ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE)
             {
-                if (window->flags & WindowFlagBits::decorated) create_fallback_decorations(window);
+                if (window->flags & window_flags::decorated) create_fallback_decorations(window);
             }
-            else
-                destroy_fallback_decorations(window);
+            else destroy_fallback_decorations(window);
         }
 
         static const struct zxdg_toplevel_decoration_v1_listener xdg_decoration_listener = {
             xdg_decoration_handle_configure,
         };
 
-        static bool create_shell_objects(WaylandWindowData *wl_data)
+        static bool create_shell_objects(wayland_window_data *wl_data)
         {
             mark_focus_window(wl_data);
             if (g_ctx->libdecor.context)
@@ -1138,7 +1113,7 @@ namespace awin
                         if (!stub)
                         {
                             unsigned char data[] = {0, 0, 0, 255};
-                            const Image image = {{1, 1}, data};
+                            const image image = {{1, 1}, data};
                             stub = create_shm_buffer(&image);
                         }
                         wl_surface_attach(wl_data->surface, stub, 0, 0);
@@ -1170,14 +1145,14 @@ namespace awin
             xdg_toplevel_set_app_id(wl_data->xdg.toplevel, wl_data->title.c_str());
             xdg_toplevel_set_title(wl_data->xdg.toplevel, wl_data->title.c_str());
 
-            if (wl_data->flags & WindowFlagBits::fullscreen)
+            if (wl_data->flags & window_flags::fullscreen)
             {
                 xdg_toplevel_set_fullscreen(wl_data->xdg.toplevel, NULL);
                 set_idle_inhibitor(wl_data, true);
             }
             else
             {
-                if (wl_data->flags & WindowFlagBits::maximized) xdg_toplevel_set_maximized(wl_data->xdg.toplevel);
+                if (wl_data->flags & window_flags::maximized) xdg_toplevel_set_maximized(wl_data->xdg.toplevel);
                 set_idle_inhibitor(wl_data, false);
             }
 
@@ -1187,12 +1162,11 @@ namespace awin
                                                                                              wl_data->xdg.toplevel);
                 zxdg_toplevel_decoration_v1_add_listener(wl_data->xdg.decoration, &xdg_decoration_listener, wl_data);
 
-                u32 mode = wl_data->flags & WindowFlagBits::decorated ? ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE
-                                                                      : ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE;
+                u32 mode = wl_data->flags & window_flags::decorated ? ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE
+                                                                    : ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE;
                 zxdg_toplevel_decoration_v1_set_mode(wl_data->xdg.decoration, mode);
             }
-            else if (wl_data->flags & WindowFlagBits::decorated)
-                create_fallback_decorations(wl_data);
+            else if (wl_data->flags & window_flags::decorated) create_fallback_decorations(wl_data);
 
             update_xdg_size_limits(wl_data);
 
@@ -1205,14 +1179,14 @@ namespace awin
         {
             if (wl_proxy_get_tag((struct wl_proxy *)output) != &g_ctx->tag) return;
 
-            WaylandWindowData *window = (WaylandWindowData *)user_data;
-            Output *_output = (Output *)wl_output_get_user_data(output);
+            wayland_window_data *window = (wayland_window_data *)user_data;
+            struct output *_output = (struct output *)wl_output_get_user_data(output);
             if (!window || !_output) return;
             window->output = _output;
             if (acul::find(_output->windows.begin(), _output->windows.end(), window) == _output->windows.end())
                 _output->windows.push_back(window);
             auto it = acul::find_if(window->output_scales.begin(), window->output_scales.end(),
-                                   [output](const OutputScale &scale) { return scale.output == output; });
+                                    [output](const output_scale &scale) { return scale.output == output; });
             if (it == window->output_scales.end()) window->output_scales.emplace_back(output, _output->scale);
             else it->factor = _output->scale;
             update_buffer_scale_from_outputs(window);
@@ -1223,8 +1197,8 @@ namespace awin
         {
             if (wl_proxy_get_tag((wl_proxy *)output) != &g_ctx->tag) return;
 
-            WaylandWindowData *window = (WaylandWindowData *)user_data;
-            Output *_output = (Output *)wl_output_get_user_data(output);
+            wayland_window_data *window = (wayland_window_data *)user_data;
+            struct output *_output = (struct output *)wl_output_get_user_data(output);
             if (!window || !_output) return;
             auto itw = acul::find(_output->windows.begin(), _output->windows.end(), window);
             if (itw != _output->windows.end()) _output->windows.erase(itw);
@@ -1232,7 +1206,7 @@ namespace awin
             if (window->output == _output) window->output = nullptr;
 
             auto it = acul::find_if(window->output_scales.begin(), window->output_scales.end(),
-                                   [output](auto &s) { return s.output == output; });
+                                    [output](auto &s) { return s.output == output; });
             if (it != window->output_scales.end())
             {
                 *it = window->output_scales.back();
@@ -1245,9 +1219,10 @@ namespace awin
 
         static const struct wl_surface_listener surface_listener = {surface_handle_enter, surface_handle_leave};
 
-        bool create_window(WindowData *window_data, const acul::string &title, i32 width, i32 height, WindowFlags flags)
+        bool create_window(window_data *window_data, const acul::string &title, i32 width, i32 height,
+                           window_flags flags)
         {
-            auto *wl_data = (WaylandWindowData *)window_data;
+            auto *wl_data = (wayland_window_data *)window_data;
             wl_data->surface = wl_compositor_create_surface(g_ctx->compositor);
             AWIN_LOG_INFO("created window surface: %p", wl_data->surface);
             if (!wl_data->surface)
@@ -1274,7 +1249,7 @@ namespace awin
             }
 
             wl_data->title = title;
-            if (!(flags & WindowFlagBits::hidden))
+            if (!(flags & window_flags::hidden))
             {
                 if (!create_shell_objects(wl_data)) return false;
             }
@@ -1283,7 +1258,7 @@ namespace awin
             return true;
         }
 
-        static void destroy_shell_objects(WaylandWindowData *window)
+        static void destroy_shell_objects(wayland_window_data *window)
         {
             destroy_fallback_decorations(window);
             if (window->libdecor_frame) libdecor_frame_unref(window->libdecor_frame);
@@ -1298,9 +1273,9 @@ namespace awin
             window->xdg.surface = NULL;
         }
 
-        void destroy(WindowData *window_data)
+        void destroy(window_data *window_data)
         {
-            auto *wl_data = (WaylandWindowData *)window_data;
+            auto *wl_data = (wayland_window_data *)window_data;
             auto it = acul::find(g_ctx->windows.begin(), g_ctx->windows.end(), wl_data);
             if (it != g_ctx->windows.end()) g_ctx->windows.erase(it);
             if (wl_data == g_ctx->pointer_focus) g_ctx->pointer_focus = NULL;
@@ -1336,7 +1311,7 @@ namespace awin
             return true;
         }
 
-        static void set_cursor_image(WaylandWindowData *wl_data, WaylandCursor *wl_cursor)
+        static void set_cursor_image(wayland_window_data *wl_data, wayland_cursor *wl_cursor)
         {
             itimerspec timer = {{0}};
             auto *handle = wl_cursor->handle;
@@ -1345,8 +1320,7 @@ namespace awin
             wl_surface *surface = g_ctx->cursor_surface;
             int scale = 1;
 
-            if (!handle)
-                buffer = wl_cursor->buffer;
+            if (!handle) buffer = wl_cursor->buffer;
             else
             {
                 if (wl_data->buffer_scale > 1) scale = 2;
@@ -1373,13 +1347,13 @@ namespace awin
             wl_surface_commit(surface);
         }
 
-        static void increment_cursor_image(WaylandWindowData *wl_data)
+        static void increment_cursor_image(wayland_window_data *wl_data)
         {
-            WaylandCursor *cursor;
+            wayland_cursor *cursor;
 
             if (!wl_data || !wl_data->hovered) return;
 
-            cursor = (WaylandCursor *)get_cursor_pd(wl_data->cursor);
+            cursor = (wayland_cursor *)get_cursor_pd(wl_data->cursor);
             if (cursor && cursor->handle)
             {
                 ++cursor->current_image;
@@ -1410,15 +1384,15 @@ namespace awin
                 while (wl_display_prepare_read(g_ctx->display) != 0)
                     if (wl_display_dispatch_pending(g_ctx->display) > 0) return;
 
-                // If an error other than EAGAIN happens, we have likely been disconnected
-                // from the Wayland session; try to handle that the best we can.
+                // if an error other than EAGAIN happens, we have likely been disconnected
+                // from the wayland session; try to handle that the best we can.
                 if (!flush_display())
                 {
                     wl_display_cancel_read(g_ctx->display);
 
                     for (const auto &output : g_ctx->outputs)
-                    for (auto *window : output.windows)
-                        set_window_state_flag(window->state_flags, WindowStateFlagBits::ready_to_close, true);
+                        for (auto *window : output.windows)
+                            set_window_state_flag(window->state_flags, window_state_flags::ready_to_close, true);
                     return;
                 }
 
@@ -1433,8 +1407,7 @@ namespace awin
                     wl_display_read_events(g_ctx->display);
                     if (wl_display_dispatch_pending(g_ctx->display) > 0) event = true;
                 }
-                else
-                    wl_display_cancel_read(g_ctx->display);
+                else wl_display_cancel_read(g_ctx->display);
 
                 if (fds[KEYREPEAT_FD].revents & POLLIN)
                 {
@@ -1447,7 +1420,7 @@ namespace awin
                             const auto key = g_ctx->keymap.find(g_ctx->key_repeat_scancode);
                             for (u64 i = 0; i < repeats; i++)
                             {
-                                input_key(g_ctx->keyboard_focus, key, io::KeyPressState::press, g_ctx->xkb.modifiers);
+                                input_key(g_ctx->keyboard_focus, key, io::key_press_state::press, g_ctx->xkb.modifiers);
                                 input_text(g_ctx->keyboard_focus, g_ctx->key_repeat_scancode);
                             }
 
@@ -1502,15 +1475,15 @@ namespace awin
             flush_display();
         }
 
-        f32 get_dpi(WindowData *window_data)
+        f32 get_dpi(window_data *window_data)
         {
-            auto *wl_data = (WaylandWindowData *)window_data;
+            auto *wl_data = (wayland_window_data *)window_data;
             auto *output = wl_data->output;
             if (!output) return 1.0f;
             return g_ctx->fractional_scale_manager ? output->scale : output->scale / 100.0f;
         }
 
-        acul::ipoint32 get_window_size(const Window &window)
+        acul::ipoint32 get_window_size(const window &window)
         {
             auto *window_data = get_window_data(window);
             return window_data->dimenstions;
@@ -1527,7 +1500,7 @@ namespace awin
 
         static void data_source_handle_send(void *user_data, wl_data_source *source, const char *mime_type, int fd)
         {
-            // Ignore it if this is an outdated or invalid request
+            // ignore it if this is an outdated or invalid request
             if (g_ctx->selection_source != source || strcmp(mime_type, "text/plain;charset=utf-8") != 0)
             {
                 close(fd);
@@ -1638,96 +1611,91 @@ namespace awin
             wl_data_device_set_selection(g_ctx->data_device, g_ctx->selection_source, g_ctx->serial);
         }
 
-        void set_window_icon(WindowData *, const acul::vector<Image> &)
+        void set_window_icon(window_data *, const acul::vector<image> &)
         {
             AWIN_LOG_WARN("the platform does not support setting the window icon");
         }
 
-        void show_window(WindowData *window_data)
+        void show_window(window_data *window_data)
         {
-            auto *wl_data = (WaylandWindowData *)window_data;
+            auto *wl_data = (wayland_window_data *)window_data;
             if (!wl_data->libdecor_frame && !wl_data->xdg.toplevel) create_shell_objects(wl_data);
         }
 
-        void hide_window(WindowData *window_data)
+        void hide_window(window_data *window_data)
         {
-            auto *wl_data = (WaylandWindowData *)window_data;
+            auto *wl_data = (wayland_window_data *)window_data;
             destroy_shell_objects(wl_data);
             wl_surface_attach(wl_data->surface, NULL, 0, 0);
             wl_surface_commit(wl_data->surface);
         }
 
-        acul::string get_window_title(WindowData *window_data) { return ((WaylandWindowData *)window_data)->title; }
+        acul::string get_window_title(window_data *window_data) { return ((wayland_window_data *)window_data)->title; }
 
-        void set_window_title(WindowData *window_data, const acul::string &title)
+        void set_window_title(window_data *window_data, const acul::string &title)
         {
-            auto *wl_data = (WaylandWindowData *)window_data;
+            auto *wl_data = (wayland_window_data *)window_data;
             wl_data->title = title;
-            if (wl_data->libdecor_frame)
-                libdecor_frame_set_title(wl_data->libdecor_frame, title.c_str());
-            else if (wl_data->xdg.toplevel)
-                xdg_toplevel_set_title(wl_data->xdg.toplevel, title.c_str());
+            if (wl_data->libdecor_frame) libdecor_frame_set_title(wl_data->libdecor_frame, title.c_str());
+            else if (wl_data->xdg.toplevel) xdg_toplevel_set_title(wl_data->xdg.toplevel, title.c_str());
         }
 
-        void enable_fullscreen(WindowData *window_data)
+        void enable_fullscreen(window_data *window_data)
         {
-            auto *wl_data = (WaylandWindowData *)window_data;
+            auto *wl_data = (wayland_window_data *)window_data;
             if (wl_data->libdecor_frame)
                 libdecor_frame_set_fullscreen(wl_data->libdecor_frame, wl_data->output->handle);
-            else if (wl_data->xdg.toplevel)
-                xdg_toplevel_set_fullscreen(wl_data->xdg.toplevel, wl_data->output->handle);
+            else if (wl_data->xdg.toplevel) xdg_toplevel_set_fullscreen(wl_data->xdg.toplevel, wl_data->output->handle);
             set_idle_inhibitor(wl_data, true);
             if (wl_data->fallback.decorations) destroy_fallback_decorations(wl_data);
         }
 
-        void disable_fullscreen(WindowData *window_data)
+        void disable_fullscreen(window_data *window_data)
         {
-            auto *wl_data = (WaylandWindowData *)window_data;
-            if (wl_data->libdecor_frame)
-                libdecor_frame_unset_fullscreen(wl_data->libdecor_frame);
-            else if (wl_data->xdg.toplevel)
-                xdg_toplevel_unset_fullscreen(wl_data->xdg.toplevel);
+            auto *wl_data = (wayland_window_data *)window_data;
+            if (wl_data->libdecor_frame) libdecor_frame_unset_fullscreen(wl_data->libdecor_frame);
+            else if (wl_data->xdg.toplevel) xdg_toplevel_unset_fullscreen(wl_data->xdg.toplevel);
             set_idle_inhibitor(wl_data, false);
             if (!wl_data->libdecor_frame &&
                 wl_data->xdg.decoration_mode != ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE)
             {
-                if (wl_data->flags & WindowFlagBits::decorated) create_fallback_decorations(wl_data);
+                if (wl_data->flags & window_flags::decorated) create_fallback_decorations(wl_data);
             }
         }
 
-        acul::ipoint32 get_cursor_position(WindowData *window_data)
+        acul::ipoint32 get_cursor_position(window_data *window_data)
         {
-            return ((WaylandWindowData *)window_data)->cursor_pos;
+            return ((wayland_window_data *)window_data)->cursor_pos;
         }
 
-        void set_cursor_position(WindowData *window_data, acul::ipoint32 position)
+        void set_cursor_position(window_data *window_data, acul::ipoint32 position)
         {
             AWIN_LOG_ERROR("the platform does not support setting the cursor position");
         }
 
-        Cursor::Platform *create_cursor(Cursor::Type type)
+        cursor::platform *create_cursor(cursor::type type)
         {
-            struct Shape
+            struct shape
             {
                 const char *name, *fallback;
             };
 
-            static const acul::hashmap<Cursor::Type, Shape> cursor_map = {
-                {Cursor::Type::arrow, {"default", "left_ptr"}},
-                {Cursor::Type::ibeam, {"text", "xterm"}},
-                {Cursor::Type::crosshair, {"crosshair", "crosshair"}},
-                {Cursor::Type::hand, {"pointer", "hand2"}},
-                {Cursor::Type::resize_ew, {"ew-resize", "sb_h_double_arrow"}},
-                {Cursor::Type::resize_ns, {"ns-resize", "sb_v_double_arrow"}},
-                {Cursor::Type::resize_nwse, {"nwse-resize", "bottom_right_corner"}},
-                {Cursor::Type::resize_nesw, {"nesw-resize", "bottom_left_corner"}},
-                {Cursor::Type::resize_all, {"all-scroll", "fleur"}},
-                {Cursor::Type::not_allowed, {"not-allowed", "not-allowed"}}};
+            static const acul::hashmap<cursor::type, shape> cursor_map = {
+                {cursor::type::arrow, {"default", "left_ptr"}},
+                {cursor::type::ibeam, {"text", "xterm"}},
+                {cursor::type::crosshair, {"crosshair", "crosshair"}},
+                {cursor::type::hand, {"pointer", "hand2"}},
+                {cursor::type::resize_ew, {"ew-resize", "sb_h_double_arrow"}},
+                {cursor::type::resize_ns, {"ns-resize", "sb_v_double_arrow"}},
+                {cursor::type::resize_nwse, {"nwse-resize", "bottom_right_corner"}},
+                {cursor::type::resize_nesw, {"nesw-resize", "bottom_left_corner"}},
+                {cursor::type::resize_all, {"all-scroll", "fleur"}},
+                {cursor::type::not_allowed, {"not-allowed", "not-allowed"}}};
 
             auto it = cursor_map.find(type);
             if (it == cursor_map.end()) return nullptr;
             const auto &entry = it->second;
-            auto *cursor = acul::alloc<WaylandCursor>();
+            auto *cursor = acul::alloc<wayland_cursor>();
             cursor->handle = wl_cursor_theme_get_cursor(g_ctx->cursor_theme, entry.name);
             if (!cursor->handle) cursor->handle = wl_cursor_theme_get_cursor(g_ctx->cursor_theme, entry.fallback);
             if (!cursor->handle)
@@ -1739,70 +1707,64 @@ namespace awin
             return cursor;
         }
 
-        static void assign_cursor(WaylandWindowData *window, Cursor::Platform *pd)
+        static void assign_cursor(wayland_window_data *window, cursor::platform *pd)
         {
             if (!g_ctx->pointer) return;
-            if (window->state_flags & WindowStateFlagBits::cursor_hidden)
+            if (window->state_flags & window_state_flags::cursor_hidden)
                 wl_pointer_set_cursor(g_ctx->pointer, g_ctx->pointer_enter_serial, NULL, 0, 0);
-            else if (pd)
-                set_cursor_image(window, (WaylandCursor *)pd);
+            else if (pd) set_cursor_image(window, (wayland_cursor *)pd);
         }
 
-        void assign_cursor(Window *window, Cursor::Platform *pd)
+        void assign_cursor(window *window, cursor::platform *pd)
         {
-            assign_cursor((WaylandWindowData *)get_window_data(*window), pd);
+            assign_cursor((wayland_window_data *)get_window_data(*window), pd);
         }
 
-        void destroy_cursor(Cursor::Platform *pd)
+        void destroy_cursor(cursor::platform *pd)
         {
-            auto *wl_cursor = (WaylandCursor *)pd;
+            auto *wl_cursor = (wayland_cursor *)pd;
             if (!wl_cursor->handle && wl_cursor->buffer) wl_buffer_destroy(wl_cursor->buffer);
             acul::release(wl_cursor);
         }
 
-        bool is_cursor_valid(const Cursor::Platform *pd)
+        bool is_cursor_valid(const cursor::platform *pd)
         {
-            auto *wl_cursor = (WaylandCursor *)pd;
+            auto *wl_cursor = (wayland_cursor *)pd;
             return wl_cursor->handle || wl_cursor->buffer;
         }
 
-        void hide_cursor(WindowData *window_data)
+        void hide_cursor(window_data *window_data)
         {
-            if (window_data->state_flags & WindowStateFlagBits::cursor_hidden) return;
-            set_window_state_flag(window_data->state_flags, WindowStateFlagBits::cursor_hidden, true);
-            auto *wl_data = (WaylandWindowData *)window_data;
+            if (window_data->state_flags & window_state_flags::cursor_hidden) return;
+            set_window_state_flag(window_data->state_flags, window_state_flags::cursor_hidden, true);
+            auto *wl_data = (wayland_window_data *)window_data;
             assign_cursor(wl_data, get_cursor_pd(wl_data->cursor));
         }
 
-        void show_cursor(Window *window, WindowData *window_data)
+        void show_cursor(window *window, window_data *window_data)
         {
-            if (!(window_data->state_flags & WindowStateFlagBits::cursor_hidden)) return;
-            if (window_data->cursor && window_data->cursor->valid())
-                window_data->cursor->assign(window);
-            else if (platform::g_env->default_cursor.valid())
-                platform::g_env->default_cursor.assign(window);
-            set_window_state_flag(window_data->state_flags, WindowStateFlagBits::cursor_hidden, false);
+            if (!(window_data->state_flags & window_state_flags::cursor_hidden)) return;
+            if (window_data->cursor && window_data->cursor->valid()) window_data->cursor->assign(window);
+            else if (platform::g_env->default_cursor.valid()) platform::g_env->default_cursor.assign(window);
+            set_window_state_flag(window_data->state_flags, window_state_flags::cursor_hidden, false);
         }
 
-        acul::ipoint32 get_window_position(WindowData *window)
+        acul::ipoint32 get_window_position(window_data *window)
         {
             AWIN_LOG_ERROR("the platform does not provide the window position");
             return {0, 0};
         }
 
-        void set_window_position(WindowData *window, acul::ipoint32 position)
+        void set_window_position(window_data *window, acul::ipoint32 position)
         {
             AWIN_LOG_ERROR("the platform does not support setting the window position");
         }
 
-        void center_window(WindowData *window)
-        {
-            AWIN_LOG_WARN("cannot center window, compositor decides position");
-        }
+        void center_window(window_data *window) { AWIN_LOG_WARN("cannot center window, compositor decides position"); }
 
-        void update_resize_limit(WindowData *window)
+        void update_resize_limit(window_data *window)
         {
-            auto *wl_data = (WaylandWindowData *)window;
+            auto *wl_data = (wayland_window_data *)window;
             if (g_ctx->libdecor.context)
             {
                 if (!wl_data->libdecor_frame) return;
@@ -1814,48 +1776,40 @@ namespace awin
                 libdecor_frame_commit(wl_data->libdecor_frame, state, NULL);
                 libdecor_state_free(state);
             }
-            else if (wl_data->xdg.toplevel)
-                update_xdg_size_limits(wl_data);
+            else if (wl_data->xdg.toplevel) update_xdg_size_limits(wl_data);
         }
 
-        void minimize_window(WindowData *window)
+        void minimize_window(window_data *window)
         {
-            auto *wl_data = (WaylandWindowData *)window;
-            if (wl_data->libdecor_frame)
-                libdecor_frame_set_minimized(wl_data->libdecor_frame);
-            else if (wl_data->xdg.toplevel)
-                xdg_toplevel_set_minimized(wl_data->xdg.toplevel);
+            auto *wl_data = (wayland_window_data *)window;
+            if (wl_data->libdecor_frame) libdecor_frame_set_minimized(wl_data->libdecor_frame);
+            else if (wl_data->xdg.toplevel) xdg_toplevel_set_minimized(wl_data->xdg.toplevel);
         }
 
-        void maximize_window(WindowData *window)
+        void maximize_window(window_data *window)
         {
-            auto *wl_data = (WaylandWindowData *)window;
-            if (wl_data->flags & WindowFlagBits::minimized)
-                return; // There is no way to unset minimized, so there is nothing to do in this case.
-            if (wl_data->flags & WindowFlagBits::maximized)
+            auto *wl_data = (wayland_window_data *)window;
+            if (wl_data->flags & window_flags::minimized)
+                return; // there is no way to unset minimized, so there is nothing to do in this case.
+            if (wl_data->flags & window_flags::maximized)
             {
-                if (wl_data->libdecor_frame)
-                    libdecor_frame_unset_maximized(wl_data->libdecor_frame);
-                else if (wl_data->xdg.toplevel)
-                    xdg_toplevel_unset_maximized(wl_data->xdg.toplevel);
-                else
-                    window->flags &= ~WindowFlagBits::maximized;
+                if (wl_data->libdecor_frame) libdecor_frame_unset_maximized(wl_data->libdecor_frame);
+                else if (wl_data->xdg.toplevel) xdg_toplevel_unset_maximized(wl_data->xdg.toplevel);
+                else window->flags &= ~window_flags::maximized;
             }
             else
             {
-                if (wl_data->libdecor_frame)
-                    libdecor_frame_set_maximized(wl_data->libdecor_frame);
-                else if (wl_data->xdg.toplevel)
-                    xdg_toplevel_set_maximized(wl_data->xdg.toplevel);
+                if (wl_data->libdecor_frame) libdecor_frame_set_maximized(wl_data->libdecor_frame);
+                else if (wl_data->xdg.toplevel) xdg_toplevel_set_maximized(wl_data->xdg.toplevel);
             }
         }
     } // namespace platform::wayland
 
     namespace native_access
     {
-        wl_surface *get_wayland_surface(const Window &window)
+        wl_surface *get_wayland_surface(const window &window)
         {
-            auto *wl_data = (platform::wayland::WaylandWindowData *)get_window_data(window);
+            auto *wl_data = (platform::wayland::wayland_window_data *)get_window_data(window);
             return wl_data->surface;
         }
 

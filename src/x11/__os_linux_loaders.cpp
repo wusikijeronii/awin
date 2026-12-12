@@ -6,7 +6,7 @@
 
 namespace awin::platform::x11
 {
-    bool XlibLoader::load()
+    bool xlib_loader::load()
     {
 #if defined(__CYGWIN__)
         handle = dlopen("libX11-6.so", RTLD_LAZY);
@@ -119,7 +119,7 @@ namespace awin::platform::x11
         return true;
     }
 
-    void XKBLoader::load(void *handle)
+    void xkb_loader::load(void *handle)
     {
         LOAD_FUNCTION(XkbGetState, handle);
         LOAD_FUNCTION(XkbQueryExtension, handle);
@@ -127,7 +127,7 @@ namespace awin::platform::x11
         LOAD_FUNCTION(XkbSetDetectableAutoRepeat, handle);
     }
 
-    bool XILoader::load()
+    bool xi_loader::load()
     {
 #if defined(__CYGWIN__)
         handle = dlopen("libXi-6.so", RTLD_LAZY);
@@ -148,7 +148,7 @@ namespace awin::platform::x11
         return true;
     }
 
-    bool XCursorLoader::load()
+    bool xcursor_loader::load()
     {
 #if defined(__CYGWIN__)
         handle = dlopen("libXcursor-1.so", RTLD_LAZY);
@@ -170,7 +170,7 @@ namespace awin::platform::x11
         return true;
     }
 
-    bool XCBLoader::load()
+    bool xcb_loader::load()
     {
 #if defined(__CYGWIN__)
         handle = dlopen("libX11-xcb-1.so", RTLD_LAZY);
@@ -190,7 +190,7 @@ namespace awin::platform::x11
         return true;
     }
 
-    bool RandRLoader::load()
+    bool xrandr_loader::load()
     {
 #if defined(__CYGWIN__)
         handle = dlopen("libXrandr-2.so", RTLD_LAZY);

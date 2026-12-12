@@ -1,6 +1,6 @@
 #pragma once
 
-#include <x11/X.h>
+#include <X11/X.h>
 #include <acul/string/string.hpp>
 #include <acul/vector.hpp>
 #include <awin/types.hpp>

@@ -1,3 +1,4 @@
+#include <acul/math/common.hpp>
 #include <acul/utility.hpp>
 #include <awin/awin.hpp>
 #include "platform.hpp"
@@ -6,7 +7,7 @@ namespace awin::platform::x11
 {
     namespace
     {
-        inline void split_bpp(int bpp, VidMode::Color &color)
+        inline void split_bpp(int bpp, vid_mode::color &color)
         {
             if (bpp == 32) bpp = 24;
             color.r = color.g = color.b = bpp / 3;
@@ -35,7 +36,7 @@ namespace awin::platform::x11
             return (mode->modeFlags & RR_Interlace) == 0;
         }
 
-        inline void fill_mode_from_randr(const XRRModeInfo *mode_info, const XRRCrtcInfo *crtc_info, VidMode &mode)
+        inline void fill_mode_from_randr(const XRRModeInfo *mode_info, const XRRCrtcInfo *crtc_info, vid_mode &mode)
         {
             mode = {};
             if (crtc_info && (crtc_info->rotation == RR_Rotate_90 || crtc_info->rotation == RR_Rotate_270))
@@ -66,9 +67,9 @@ namespace awin::platform::x11
             return true;
         }
 
-        inline bool build_fallback_monitor(acul::vector<Monitor> &result)
+        inline bool build_fallback_monitor(acul::vector<monitor> &result)
         {
-            Monitor monitor{};
+            monitor monitor{};
             monitor.name = "X11 Display";
             monitor.system_name = "x11:0";
             monitor.position = {0, 0};
@@ -85,9 +86,9 @@ namespace awin::platform::x11
             return true;
         }
 
-        inline VidMode make_fallback_mode()
+        inline vid_mode make_fallback_mode()
         {
-            VidMode mode{};
+            vid_mode mode{};
             if (!g_ctx || !g_ctx->display) return mode;
             mode.width = DisplayWidth(g_ctx->display, g_ctx->screen);
             mode.height = DisplayHeight(g_ctx->display, g_ctx->screen);
@@ -97,7 +98,7 @@ namespace awin::platform::x11
         }
     } // namespace
 
-    bool poll_monitors(acul::vector<Monitor> &result)
+    bool poll_monitors(acul::vector<monitor> &result)
     {
         result.clear();
         g_env->primary_monitor = nullptr;
@@ -130,7 +131,7 @@ namespace awin::platform::x11
                 continue;
             }
 
-            Monitor monitor{};
+            monitor monitor{};
             monitor.name = oi->name ? oi->name : "Display";
             monitor.system_name = acul::format("x11-output:%lu", static_cast<unsigned long>(sr->outputs[i]));
             monitor.position = {ci->x, ci->y};
@@ -165,7 +166,7 @@ namespace awin::platform::x11
         return true;
     }
 
-    bool get_monitor_video_mode(const Monitor *monitor, VidMode &result)
+    bool get_monitor_video_mode(const monitor *monitor, vid_mode &result)
     {
         result = {};
         if (!monitor || !g_ctx || !g_ctx->display) return false;
@@ -212,7 +213,7 @@ namespace awin::platform::x11
         return result.width > 0 && result.height > 0;
     }
 
-    bool get_monitor_video_modes(const Monitor *monitor, acul::vector<VidMode> &result)
+    bool get_monitor_video_modes(const monitor *monitor, acul::vector<vid_mode> &result)
     {
         result.clear();
         if (!monitor || !g_ctx || !g_ctx->display) return false;
@@ -220,7 +221,7 @@ namespace awin::platform::x11
         auto &randr = g_ctx->xlib.randr;
         if (!randr.init)
         {
-            VidMode fallback = make_fallback_mode();
+            vid_mode fallback = make_fallback_mode();
             if (fallback.width <= 0 || fallback.height <= 0) return false;
             result.push_back(fallback);
             return true;
@@ -252,7 +253,7 @@ namespace awin::platform::x11
         {
             const XRRModeInfo *mode_info = get_mode_info(sr, oi->modes[i]);
             if (!is_good_mode(mode_info)) continue;
-            VidMode mode{};
+            vid_mode mode{};
             fill_mode_from_randr(mode_info, ci, mode);
             if (mode.width > 0 && mode.height > 0) result.push_back(mode);
         }
@@ -263,7 +264,7 @@ namespace awin::platform::x11
 
         if (result.empty())
         {
-            VidMode current{};
+            vid_mode current{};
             if (get_monitor_video_mode(monitor, current)) result.push_back(current);
         }
         return !result.empty();
