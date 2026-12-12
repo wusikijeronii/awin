@@ -6,7 +6,7 @@
 #include <xkbcommon/xkbcommon-compose.h>
 #include <xkbcommon/xkbcommon.h>
 
-// Client
+// client
 typedef int (*PFN_wl_display_flush)(struct wl_display *display);
 typedef void (*PFN_wl_display_cancel_read)(struct wl_display *display);
 typedef int (*PFN_wl_display_dispatch_pending)(struct wl_display *display);
@@ -60,7 +60,7 @@ typedef enum xkb_compose_feed_result (*PFN_xkb_compose_state_feed)(struct xkb_co
 typedef enum xkb_compose_status (*PFN_xkb_compose_state_get_status)(struct xkb_compose_state *);
 typedef xkb_keysym_t (*PFN_xkb_compose_state_get_one_sym)(struct xkb_compose_state *);
 
-// Cursor
+// cursor
 typedef struct wl_cursor_theme *(*PFN_wl_cursor_theme_load)(const char *, int, struct wl_shm *);
 typedef void (*PFN_wl_cursor_theme_destroy)(struct wl_cursor_theme *);
 typedef struct wl_cursor *(*PFN_wl_cursor_theme_get_cursor)(struct wl_cursor_theme *, const char *);
@@ -164,130 +164,124 @@ typedef bool (*PFN_libdecor_configuration_get_window_state)(struct libdecor_conf
 typedef struct libdecor_state *(*PFN_libdecor_state_new)(int, int);
 typedef void (*PFN_libdecor_state_free)(struct libdecor_state *);
 
-namespace awin
+namespace awin::platform::wayland
 {
-    namespace platform
+    struct loader_base
     {
-        namespace wayland
+        void *handle = nullptr;
+
+        loader_base(bool (*load)(loader_base *), bool (*valid)(loader_base *)) : _load(load), _valid(valid) {}
+
+        bool load() { return _load(this); }
+
+        bool valid() { return _valid ? true : _valid(this); }
+
+        void unload()
         {
-            struct ILoader
+            if (handle)
             {
-                void *handle = nullptr;
+                dlclose(handle);
+                handle = nullptr;
+            }
+        }
 
-                ILoader(bool (*load)(ILoader *), bool (*valid)(ILoader *)) : _load(load), _valid(valid) {}
+    protected:
+        bool (*_load)(loader_base *) = nullptr;
+        bool (*_valid)(loader_base *) = nullptr;
+    };
 
-                bool load() { return _load(this); }
+    struct client_loader : loader_base
+    {
+        PFN_wl_display_connect wl_display_connect;
+        PFN_wl_display_flush wl_display_flush;
+        PFN_wl_display_cancel_read wl_display_cancel_read;
+        PFN_wl_display_dispatch_pending wl_display_dispatch_pending;
+        PFN_wl_display_read_events wl_display_read_events;
+        PFN_wl_display_disconnect wl_display_disconnect;
+        PFN_wl_display_roundtrip wl_display_roundtrip;
+        PFN_wl_display_get_fd wl_display_get_fd;
+        PFN_wl_display_prepare_read wl_display_prepare_read;
+        PFN_wl_proxy_marshal wl_proxy_marshal;
+        PFN_wl_proxy_add_listener wl_proxy_add_listener;
+        PFN_wl_proxy_destroy wl_proxy_destroy;
+        PFN_wl_proxy_marshal_constructor wl_proxy_marshal_constructor;
+        PFN_wl_proxy_marshal_constructor_versioned wl_proxy_marshal_constructor_versioned;
+        PFN_wl_proxy_get_user_data wl_proxy_get_user_data;
+        PFN_wl_proxy_set_user_data wl_proxy_set_user_data;
+        PFN_wl_proxy_get_tag wl_proxy_get_tag;
+        PFN_wl_proxy_set_tag wl_proxy_set_tag;
+        PFN_wl_proxy_get_version wl_proxy_get_version;
+        PFN_wl_proxy_marshal_flags wl_proxy_marshal_flags;
 
-                bool valid() { return _valid ? true : _valid(this); }
+        client_loader();
+    };
 
-                void unload()
-                {
-                    if (handle)
-                    {
-                        dlclose(handle);
-                        handle = nullptr;
-                    }
-                }
+    struct xkb_loader : loader_base
+    {
+        PFN_xkb_context_new xkb_context_new;
+        PFN_xkb_context_unref xkb_context_unref;
+        PFN_xkb_keymap_new_from_string xkb_keymap_new_from_string;
+        PFN_xkb_keymap_unref xkb_keymap_unref;
+        PFN_xkb_keymap_mod_get_index xkb_keymap_mod_get_index;
+        PFN_xkb_keymap_key_repeats xkb_keymap_key_repeats;
+        PFN_xkb_keymap_key_get_syms_by_level xkb_keymap_key_get_syms_by_level;
+        PFN_xkb_state_new xkb_state_new;
+        PFN_xkb_state_unref xkb_state_unref;
+        PFN_xkb_state_key_get_syms xkb_state_key_get_syms;
+        PFN_xkb_state_update_mask xkb_state_update_mask;
+        PFN_xkb_state_key_get_layout xkb_state_key_get_layout;
+        PFN_xkb_state_mod_index_is_active xkb_state_mod_index_is_active;
+        PFN_xkb_keysym_to_utf32 xkb_keysym_to_utf32;
+        PFN_xkb_keysym_to_utf8 xkb_keysym_to_utf8;
+        PFN_xkb_compose_table_new_from_locale xkb_compose_table_new_from_locale;
+        PFN_xkb_compose_table_unref xkb_compose_table_unref;
+        PFN_xkb_compose_state_new xkb_compose_state_new;
+        PFN_xkb_compose_state_unref xkb_compose_state_unref;
+        PFN_xkb_compose_state_feed xkb_compose_state_feed;
+        PFN_xkb_compose_state_get_status xkb_compose_state_get_status;
+        PFN_xkb_compose_state_get_one_sym xkb_compose_state_get_one_sym;
 
-            protected:
-                bool (*_load)(ILoader *) = nullptr;
-                bool (*_valid)(ILoader *) = nullptr;
-            };
+        xkb_loader();
+    };
 
-            struct ClientLoader : ILoader
-            {
-                PFN_wl_display_connect wl_display_connect;
-                PFN_wl_display_flush wl_display_flush;
-                PFN_wl_display_cancel_read wl_display_cancel_read;
-                PFN_wl_display_dispatch_pending wl_display_dispatch_pending;
-                PFN_wl_display_read_events wl_display_read_events;
-                PFN_wl_display_disconnect wl_display_disconnect;
-                PFN_wl_display_roundtrip wl_display_roundtrip;
-                PFN_wl_display_get_fd wl_display_get_fd;
-                PFN_wl_display_prepare_read wl_display_prepare_read;
-                PFN_wl_proxy_marshal wl_proxy_marshal;
-                PFN_wl_proxy_add_listener wl_proxy_add_listener;
-                PFN_wl_proxy_destroy wl_proxy_destroy;
-                PFN_wl_proxy_marshal_constructor wl_proxy_marshal_constructor;
-                PFN_wl_proxy_marshal_constructor_versioned wl_proxy_marshal_constructor_versioned;
-                PFN_wl_proxy_get_user_data wl_proxy_get_user_data;
-                PFN_wl_proxy_set_user_data wl_proxy_set_user_data;
-                PFN_wl_proxy_get_tag wl_proxy_get_tag;
-                PFN_wl_proxy_set_tag wl_proxy_set_tag;
-                PFN_wl_proxy_get_version wl_proxy_get_version;
-                PFN_wl_proxy_marshal_flags wl_proxy_marshal_flags;
+    struct wayland_cursor_loader : loader_base
+    {
+        PFN_wl_cursor_theme_load wl_cursor_theme_load;
+        PFN_wl_cursor_theme_destroy wl_cursor_theme_destroy;
+        PFN_wl_cursor_theme_get_cursor wl_cursor_theme_get_cursor;
+        PFN_wl_cursor_image_get_buffer wl_cursor_image_get_buffer;
 
-                ClientLoader();
-            };
+        wayland_cursor_loader();
+    };
 
-            struct XKBLoader: ILoader
-            {
-                PFN_xkb_context_new xkb_context_new;
-                PFN_xkb_context_unref xkb_context_unref;
-                PFN_xkb_keymap_new_from_string xkb_keymap_new_from_string;
-                PFN_xkb_keymap_unref xkb_keymap_unref;
-                PFN_xkb_keymap_mod_get_index xkb_keymap_mod_get_index;
-                PFN_xkb_keymap_key_repeats xkb_keymap_key_repeats;
-                PFN_xkb_keymap_key_get_syms_by_level xkb_keymap_key_get_syms_by_level;
-                PFN_xkb_state_new xkb_state_new;
-                PFN_xkb_state_unref xkb_state_unref;
-                PFN_xkb_state_key_get_syms xkb_state_key_get_syms;
-                PFN_xkb_state_update_mask xkb_state_update_mask;
-                PFN_xkb_state_key_get_layout xkb_state_key_get_layout;
-                PFN_xkb_state_mod_index_is_active xkb_state_mod_index_is_active;
-                PFN_xkb_keysym_to_utf32 xkb_keysym_to_utf32;
-                PFN_xkb_keysym_to_utf8 xkb_keysym_to_utf8;
-                PFN_xkb_compose_table_new_from_locale xkb_compose_table_new_from_locale;
-                PFN_xkb_compose_table_unref xkb_compose_table_unref;
-                PFN_xkb_compose_state_new xkb_compose_state_new;
-                PFN_xkb_compose_state_unref xkb_compose_state_unref;
-                PFN_xkb_compose_state_feed xkb_compose_state_feed;
-                PFN_xkb_compose_state_get_status xkb_compose_state_get_status;
-                PFN_xkb_compose_state_get_one_sym xkb_compose_state_get_one_sym;
+    struct libdecor_loader : loader_base
+    {
+        PFN_libdecor_new libdecor_new;
+        PFN_libdecor_unref libdecor_unref;
+        PFN_libdecor_get_fd libdecor_get_fd;
+        PFN_libdecor_dispatch libdecor_dispatch;
+        PFN_libdecor_decorate libdecor_decorate;
+        PFN_libdecor_frame_unref libdecor_frame_unref;
+        PFN_libdecor_frame_set_app_id libdecor_frame_set_app_id;
+        PFN_libdecor_frame_set_title libdecor_frame_set_title;
+        PFN_libdecor_frame_set_minimized libdecor_frame_set_minimized;
+        PFN_libdecor_frame_set_fullscreen libdecor_frame_set_fullscreen;
+        PFN_libdecor_frame_unset_fullscreen libdecor_frame_unset_fullscreen;
+        PFN_libdecor_frame_map libdecor_frame_map;
+        PFN_libdecor_frame_commit libdecor_frame_commit;
+        PFN_libdecor_frame_set_min_content_size libdecor_frame_set_min_content_size;
+        PFN_libdecor_frame_set_max_content_size libdecor_frame_set_max_content_size;
+        PFN_libdecor_frame_set_maximized libdecor_frame_set_maximized;
+        PFN_libdecor_frame_unset_maximized libdecor_frame_unset_maximized;
+        PFN_libdecor_frame_set_capabilities libdecor_frame_set_capabilities;
+        PFN_libdecor_frame_unset_capabilities libdecor_frame_unset_capabilities;
+        PFN_libdecor_frame_set_visibility libdecor_frame_set_visibility;
+        PFN_libdecor_frame_get_xdg_toplevel libdecor_frame_get_xdg_toplevel;
+        PFN_libdecor_configuration_get_content_size libdecor_configuration_get_content_size;
+        PFN_libdecor_configuration_get_window_state libdecor_configuration_get_window_state;
+        PFN_libdecor_state_new libdecor_state_new;
+        PFN_libdecor_state_free libdecor_state_free;
 
-                XKBLoader();
-            };
-
-            struct WaylandCursorLoader: ILoader
-            {
-                PFN_wl_cursor_theme_load wl_cursor_theme_load;
-                PFN_wl_cursor_theme_destroy wl_cursor_theme_destroy;
-                PFN_wl_cursor_theme_get_cursor wl_cursor_theme_get_cursor;
-                PFN_wl_cursor_image_get_buffer wl_cursor_image_get_buffer;
-
-                WaylandCursorLoader();
-            };
-
-            struct LibdecorLoader: ILoader
-            {
-                PFN_libdecor_new libdecor_new;
-                PFN_libdecor_unref libdecor_unref;
-                PFN_libdecor_get_fd libdecor_get_fd;
-                PFN_libdecor_dispatch libdecor_dispatch;
-                PFN_libdecor_decorate libdecor_decorate;
-                PFN_libdecor_frame_unref libdecor_frame_unref;
-                PFN_libdecor_frame_set_app_id libdecor_frame_set_app_id;
-                PFN_libdecor_frame_set_title libdecor_frame_set_title;
-                PFN_libdecor_frame_set_minimized libdecor_frame_set_minimized;
-                PFN_libdecor_frame_set_fullscreen libdecor_frame_set_fullscreen;
-                PFN_libdecor_frame_unset_fullscreen libdecor_frame_unset_fullscreen;
-                PFN_libdecor_frame_map libdecor_frame_map;
-                PFN_libdecor_frame_commit libdecor_frame_commit;
-                PFN_libdecor_frame_set_min_content_size libdecor_frame_set_min_content_size;
-                PFN_libdecor_frame_set_max_content_size libdecor_frame_set_max_content_size;
-                PFN_libdecor_frame_set_maximized libdecor_frame_set_maximized;
-                PFN_libdecor_frame_unset_maximized libdecor_frame_unset_maximized;
-                PFN_libdecor_frame_set_capabilities libdecor_frame_set_capabilities;
-                PFN_libdecor_frame_unset_capabilities libdecor_frame_unset_capabilities;
-                PFN_libdecor_frame_set_visibility libdecor_frame_set_visibility;
-                PFN_libdecor_frame_get_xdg_toplevel libdecor_frame_get_xdg_toplevel;
-                PFN_libdecor_configuration_get_content_size libdecor_configuration_get_content_size;
-                PFN_libdecor_configuration_get_window_state libdecor_configuration_get_window_state;
-                PFN_libdecor_state_new libdecor_state_new;
-                PFN_libdecor_state_free libdecor_state_free;
-
-                LibdecorLoader();
-            };
-        } // namespace wayland
-    } // namespace platform
-} // namespace awin
+        libdecor_loader();
+    };
+} // namespace awin::platform::wayland

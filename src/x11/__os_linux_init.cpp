@@ -7,7 +7,7 @@
 
 namespace awin::platform::x11
 {
-    Context *g_ctx = nullptr;
+    context *g_ctx = nullptr;
 
     void set_system_dpi()
     {
@@ -310,10 +310,10 @@ namespace awin::platform::x11
                 {
                     for (unsigned int i = 0; i < nchildren; i++)
                     {
-                        X11WindowData *data = nullptr;
-                        if (xlib.XFindContext(display, children[i], g_ctx->context, (XPointer *)&data) == 0 && data)
+                        struct x11_window_data *data = nullptr;
+                        if (xlib.XFindContext(display, children[i], g_ctx->xcontext, (XPointer *)&data) == 0 && data)
                         {
-                            auto *x11_data = (X11WindowData *)data;
+                            auto *x11_data = (struct x11_window_data *)data;
                             if (!x11_data->ic) create_input_context(data);
                         }
                     }
@@ -333,7 +333,7 @@ namespace awin::platform::x11
                                          DefaultVisual(g_ctx->display, g_ctx->screen), CWEventMask, &wa);
     }
 
-    void create_hidden_cursor(X11Cursor &cursor)
+    void create_hidden_cursor(x11_cursor &cursor)
     {
         auto &xc = g_ctx->xlib.xcursor;
 
@@ -352,7 +352,7 @@ namespace awin::platform::x11
     {
         if (!g_ctx)
         {
-            g_ctx = acul::alloc<Context>();
+            g_ctx = acul::alloc<context>();
             *g_ctx = {};
         }
 
@@ -380,7 +380,7 @@ namespace awin::platform::x11
         g_ctx->utf8 = xlib.Xutf8LookupString && xlib.Xutf8SetWMProperties;
         g_ctx->screen = DefaultScreen(g_ctx->display);
         g_ctx->root = RootWindow(g_ctx->display, g_ctx->screen);
-        g_ctx->context = (XContext)xlib.XrmUniqueQuark();
+        g_ctx->xcontext = (XContext)xlib.XrmUniqueQuark();
         set_system_dpi();
 
         if (!create_empty_pipe()) return false;
@@ -446,9 +446,9 @@ namespace awin::platform::x11
         g_ctx = nullptr;
     }
 
-    WindowData *alloc_window_data() { return acul::alloc<X11WindowData>(); }
+    window_data *alloc_window_data() { return acul::alloc<x11_window_data>(); }
 
-    void init_pcall_data(LinuxPlatformCaller &caller)
+    void init_pcall_data(linux_platform_caller &caller)
     {
         caller.init_platform = init_platform;
         caller.destroy_platform = destroy_platform;
@@ -466,7 +466,7 @@ namespace awin::platform::x11
         caller.set_clipboard_string = set_clipboard_string;
     }
 
-    void init_wcall_data(LinuxWindowCaller &caller)
+    void init_wcall_data(linux_window_caller &caller)
     {
         caller.destroy = destroy;
         caller.create_window = create_window;
@@ -488,7 +488,7 @@ namespace awin::platform::x11
         caller.minimize_window = minimize_window;
         caller.maximize_window = maximize_window;
     }
-    void init_ccall_data(LinuxCursorCaller &caller)
+    void init_ccall_data(linux_cursor_caller &caller)
     {
         caller.create = create_cursor;
         caller.assign = assign_cursor;

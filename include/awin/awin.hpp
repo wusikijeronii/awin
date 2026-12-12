@@ -153,7 +153,7 @@ namespace awin
         AWIN_EXPORT void maximize();
 
         // check if the window is hidden.
-        inline bool hidden() const { return _data->flags & awin::window_flags::hidden; }
+        inline bool hidden() const { return _data->flags & window_flags::hidden; }
 
         // get the window's resize limits.
         inline acul::ipoint32 resize_limit() const { return _data->resize_limit; }
@@ -269,12 +269,12 @@ namespace awin
     struct focus_event : public acul::events::event
     {
         // pointer to the associated window object.
-        awin::window *window;
+        class window *window;
 
         // whether the window is focused or not.
         bool focused;
 
-        explicit focus_event(awin::window *window = nullptr, bool focused = false)
+        explicit focus_event(class window *window = nullptr, bool focused = false)
             : event(event_id::focus), window(window), focused(focused)
         {
         }
@@ -283,10 +283,10 @@ namespace awin
     // represents a character input event in a window.
     struct char_input_event : public acul::events::event
     {
-        awin::window *window; // pointer to the associated window object.
+        class window *window; // pointer to the associated window object.
         u32 char_code;        // unicode character code.
 
-        explicit char_input_event(awin::window *window = nullptr, u32 char_code = 0)
+        explicit char_input_event(class window *window = nullptr, u32 char_code = 0)
             : event(event_id::char_input), window(window), char_code(char_code)
         {
         }
@@ -295,12 +295,12 @@ namespace awin
     // represents a keyboard input event in a window.
     struct key_input_event : acul::events::event
     {
-        awin::window *window;       // pointer to the associated window object.
+        class window *window;       // pointer to the associated window object.
         io::key key;                // the key involved in the event.
         io::key_press_state action; // the action (press, release, repeat) associated with the key.
         io::key_mode mods;          // the key modifiers associated with the key.
 
-        explicit key_input_event(awin::window *window = nullptr, io::key key = io::key::unknown,
+        explicit key_input_event(class window *window = nullptr, io::key key = io::key::unknown,
                                  io::key_press_state action = io::key_press_state::release,
                                  io::key_mode mods = io::key_mode::none)
             : event(event_id::key_input), window(window), key(key), action(action), mods(mods)
@@ -311,12 +311,12 @@ namespace awin
     // represents a mouse click event in a window.
     struct mouse_click_event : public acul::events::event
     {
-        awin::window *window;       // pointer to the associated window object.
+        class window *window;       // pointer to the associated window object.
         io::mouse_key button;       // the mouse button involved in the event.
         io::key_press_state action; // the action (press, release, repeat) associated with the key.
         io::key_mode mods;          // the key modifiers associated with the key.
 
-        explicit mouse_click_event(awin::window *window = nullptr, io::mouse_key button = io::mouse_key::unknown,
+        explicit mouse_click_event(class window *window = nullptr, io::mouse_key button = io::mouse_key::unknown,
                                    io::key_press_state action = io::key_press_state::release,
                                    io::key_mode mods = io::key_mode::none)
             : event(event_id::mouse_click), window(window), button(button), action(action), mods(mods)
@@ -328,10 +328,10 @@ namespace awin
     // window.
     struct mouse_enter_event : public acul::events::event
     {
-        awin::window *window; // pointer to the associated window object.
+        class window *window; // pointer to the associated window object.
         bool entered;         // whether the mouse entered or left the window.
 
-        explicit mouse_enter_event(awin::window *window = nullptr, bool entered = false)
+        explicit mouse_enter_event(class window *window = nullptr, bool entered = false)
             : event(event_id::mouse_enter), window(window), entered(entered)
         {
         }
@@ -340,10 +340,10 @@ namespace awin
     // represents a window state change event in a window.
     struct state_event : public acul::events::event
     {
-        awin::window *window; // pointer to the associated window object.
+        class window *window; // pointer to the associated window object.
         bool state;           // the new state.
 
-        explicit state_event(u64 id, awin::window *window = nullptr, bool state = false)
+        explicit state_event(u64 id, class window *window = nullptr, bool state = false)
             : event(id), window(window), state(state)
         {
         }
@@ -352,10 +352,10 @@ namespace awin
     // represents a position change event in a window.
     struct pos_event : public acul::events::event
     {
-        awin::window *window;    // pointer to the associated window object.
+        class window *window;    // pointer to the associated window object.
         acul::ipoint32 position; // the new position.
 
-        explicit pos_event(u64 id = 0, awin::window *window = nullptr, acul::ipoint32 position = {})
+        explicit pos_event(u64 id = 0, class window *window = nullptr, acul::ipoint32 position = {})
             : event(id), window(window), position(position)
         {
         }
@@ -363,11 +363,11 @@ namespace awin
 
     struct resize_event : public acul::events::event
     {
-        awin::window *window;
+        class window *window;
         acul::ipoint32 position;
         resize_flags flags;
 
-        explicit resize_event(awin::window *window = nullptr, acul::ipoint32 position = {},
+        explicit resize_event(class window *window= nullptr, acul::ipoint32 position = {},
                               resize_flags flags = resize_flags::none)
             : event(event_id::resize), window(window), position(position), flags(flags)
         {
@@ -377,11 +377,11 @@ namespace awin
     // represents a scroll event in a window.
     struct scroll_event : public acul::events::event
     {
-        awin::window *window; // pointer to the associated window object.
+        class window *window; // pointer to the associated window object.
         f32 h;                // the horizontal scroll value.
         f32 v;                // the vertical scroll value.
 
-        explicit scroll_event(awin::window *window = nullptr, f32 hscroll = 0.0f, f32 vscroll = 0.0f)
+        explicit scroll_event(class window *window= nullptr, f32 hscroll = 0.0f, f32 vscroll = 0.0f)
             : event(event_id::scroll), window(window), h(hscroll), v(vscroll)
         {
         }
@@ -390,10 +390,10 @@ namespace awin
     // represents a DPI change event in a window.
     struct dpi_change_event : public acul::events::event
     {
-        awin::window *window; // pointer to the associated window object.
+        class window *window; // pointer to the associated window object.
         acul::fpoint32 dpi;
 
-        explicit dpi_change_event(awin::window *window = nullptr, f32 x_dpi = 0.0f, f32 y_dpi = 0.0f)
+        explicit dpi_change_event(class window *window= nullptr, f32 x_dpi = 0.0f, f32 y_dpi = 0.0f)
             : event(event_id::dpi_changed), window(window), dpi(x_dpi, y_dpi)
         {
         }
@@ -401,10 +401,10 @@ namespace awin
 
     struct monitor_change_event : public acul::events::event
     {
-        awin::window *window;
-        const monitor *monitor;
+        class window *window;
+        const struct monitor *monitor;
 
-        explicit monitor_change_event(awin::window *window = nullptr, const awin::monitor *monitor = nullptr)
+        explicit monitor_change_event(class window *window= nullptr, const struct monitor *monitor = nullptr)
             : event(event_id::monitor_change), window(window), monitor(monitor)
         {
         }

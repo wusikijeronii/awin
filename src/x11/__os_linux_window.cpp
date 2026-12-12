@@ -2,8 +2,8 @@
 #include <X11/Xlib.h>
 #include <X11/Xmd.h>
 #include <X11/cursorfont.h>
-#include <awin/native_access.hpp>
 #include <awin/awin.hpp>
+#include <awin/native_access.hpp>
 #include "../env.hpp"
 #include "platform.hpp"
 #include "window.hpp"
@@ -26,16 +26,16 @@ namespace awin
 {
     namespace platform::x11
     {
-        static void update_normal_hints(X11WindowData *window_data, acul::ipoint32 dim,
+        static void update_normal_hints(x11_window_data *window_data, acul::ipoint32 dim,
                                         bool ignore_resize_limit = false);
 
         void input_context_destroy_callback(XIC ic, XPointer clientData, XPointer callData)
         {
-            X11WindowData *window = (X11WindowData *)clientData;
+            x11_window_data *window = (x11_window_data *)clientData;
             window->ic = NULL;
         }
 
-        void create_input_context(X11WindowData *window_data)
+        void create_input_context(x11_window_data *window_data)
         {
             XIMCallback callback;
             auto &xlib = g_ctx->xlib;
@@ -70,16 +70,16 @@ namespace awin
 
             window->resize_tracker.active = false;
             window->resize_tracker.candidate = false;
-            set_window_state_flag(window->state_flags, WindowStateFlagBits::active_resizing, false);
-            set_window_state_flag(window->state_flags, WindowStateFlagBits::accepts_surface_update,
-                                  window->state_flags & WindowStateFlagBits::focused);
-            acul::events::dispatch_event_group<ResizeEvent>(
-                g_env->events.resize, window->owner, window->resize_tracker.last_dimensions,
-                ResizeFlagBits::repeat | ResizeFlagBits::repeat_end);
+            set_window_state_flag(window->state_flags, window_state_flags::active_resizing, false);
+            set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update,
+                                  window->state_flags & window_state_flags::focused);
+            acul::events::dispatch_event_group<resize_event>(g_env->events.resize, window->owner,
+                                                             window->resize_tracker.last_dimensions,
+                                                             resize_flags::repeat | resize_flags::repeat_end);
             g_ctx->active_resize_window = nullptr;
         }
 
-        static void untrack_active_resize_window(X11WindowData *window)
+        static void untrack_active_resize_window(x11_window_data *window)
         {
             if (g_ctx->active_resize_window == window) g_ctx->active_resize_window = nullptr;
         }
@@ -100,11 +100,11 @@ namespace awin
             if (!xlib.XQueryTree(g_ctx->display, parent_window, &root, &parent, &children, &nchildren)) return;
             for (unsigned int i = 0; i < nchildren; ++i)
             {
-                X11WindowData *window = nullptr;
-                if (xlib.XFindContext(g_ctx->display, children[i], g_ctx->context, (XPointer *)&window) == 0 && window)
+                x11_window_data *window = nullptr;
+                if (xlib.XFindContext(g_ctx->display, children[i], g_ctx->xcontext, (XPointer *)&window) == 0 && window)
                 {
                     window->active_monitor = nullptr;
-                    if (!(window->flags & (WindowFlagBits::maximized | WindowFlagBits::fullscreen)))
+                    if (!(window->flags & (window_flags::maximized | window_flags::fullscreen)))
                         update_window_monitor_by_overlap(window);
                 }
                 refresh_window_monitors_in_tree(children[i]);
@@ -114,12 +114,11 @@ namespace awin
 
         static void refresh_all_window_monitors() { refresh_window_monitors_in_tree(g_ctx->root); }
 
-        static void dispatch_tracked_resize(X11WindowData *window, acul::ipoint32 dimensions)
+        static void dispatch_tracked_resize(x11_window_data *window, acul::ipoint32 dimensions)
         {
-            if (g_ctx->active_resize_window && g_ctx->active_resize_window != window)
-                finish_active_resize();
+            if (g_ctx->active_resize_window && g_ctx->active_resize_window != window) finish_active_resize();
 
-            ResizeFlags flags = ResizeFlagBits::none;
+            resize_flags flags = resize_flags::none;
             if (!window->resize_tracker.active && !window->resize_tracker.candidate)
             {
                 window->resize_tracker.candidate = true;
@@ -127,30 +126,30 @@ namespace awin
                 window->resize_tracker.last_dimensions = dimensions;
                 window->dimenstions = dimensions;
                 g_ctx->active_resize_window = window;
-                if (!(window->flags & (WindowFlagBits::maximized | WindowFlagBits::fullscreen)))
+                if (!(window->flags & (window_flags::maximized | window_flags::fullscreen)))
                     update_window_monitor_by_overlap(window);
-                acul::events::dispatch_event_group<ResizeEvent>(g_env->events.resize, window->owner, dimensions,
-                                                                flags);
+                acul::events::dispatch_event_group<resize_event>(g_env->events.resize, window->owner, dimensions,
+                                                                 flags);
                 return;
             }
 
-            flags = ResizeFlagBits::repeat;
+            flags = resize_flags::repeat;
             if (window->resize_tracker.candidate)
             {
                 window->resize_tracker.active = true;
                 window->resize_tracker.candidate = false;
-                set_window_state_flag(window->state_flags, WindowStateFlagBits::active_resizing, true);
-                set_window_state_flag(window->state_flags, WindowStateFlagBits::accepts_surface_update, false);
-                flags |= ResizeFlagBits::repeat_begin;
+                set_window_state_flag(window->state_flags, window_state_flags::active_resizing, true);
+                set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update, false);
+                flags |= resize_flags::repeat_begin;
                 g_ctx->active_resize_window = window;
             }
 
             window->resize_tracker.last_time = get_time();
             window->resize_tracker.last_dimensions = dimensions;
             window->dimenstions = dimensions;
-            if (!(window->flags & (WindowFlagBits::maximized | WindowFlagBits::fullscreen)))
+            if (!(window->flags & (window_flags::maximized | window_flags::fullscreen)))
                 update_window_monitor_by_overlap(window);
-            acul::events::dispatch_event_group<ResizeEvent>(g_env->events.resize, window->owner, dimensions, flags);
+            acul::events::dispatch_event_group<resize_event>(g_env->events.resize, window->owner, dimensions, flags);
         }
 
         static void tick_resize_trackers()
@@ -184,8 +183,7 @@ namespace awin
 
             if (request->selection == g_ctx->select_atoms.PRIMARY)
                 selection_string = (char *)g_ctx->primary_selection_string.c_str();
-            else
-                selection_string = (char *)platform::g_env->clipboard_data.c_str();
+            else selection_string = (char *)platform::g_env->clipboard_data.c_str();
 
             if (request->property == None)
             {
@@ -224,8 +222,7 @@ namespace awin
                         xlib.XChangeProperty(g_ctx->display, request->requestor, targets[i + 1], targets[i], 8,
                                              PropModeReplace, (unsigned char *)selection_string,
                                              acul::null_terminated_length(selection_string));
-                    else
-                        targets[i + 1] = None;
+                    else targets[i + 1] = None;
                 }
 
                 xlib.XChangeProperty(g_ctx->display, request->requestor, request->property,
@@ -319,7 +316,7 @@ namespace awin
         }
 
         // Applies MWM hints: decorations and functions
-        static void apply_motif_hints(Display *dpy, XID window, WindowFlags window_flags)
+        static void apply_motif_hints(Display *dpy, XID window, window_flags flags)
         {
             struct MotifWmHints
             {
@@ -333,19 +330,19 @@ namespace awin
             hints.flags = MWM_HINTS_FUNCTIONS | MWM_HINTS_DECORATIONS;
             // functions
             hints.functions = MWM_FUNC_MOVE | MWM_FUNC_CLOSE;
-            if (window_flags & WindowFlagBits::resizable) hints.functions |= MWM_FUNC_RESIZE;
-            if (window_flags & WindowFlagBits::minimize_box) hints.functions |= MWM_FUNC_MINIMIZE;
-            if (window_flags & WindowFlagBits::maximize_box) hints.functions |= MWM_FUNC_MAXIMIZE;
+            if (flags & window_flags::resizable) hints.functions |= MWM_FUNC_RESIZE;
+            if (flags & window_flags::minimize_box) hints.functions |= MWM_FUNC_MINIMIZE;
+            if (flags & window_flags::maximize_box) hints.functions |= MWM_FUNC_MAXIMIZE;
             // decorations
-            hints.decorations = window_flags & WindowFlagBits::decorated ? MWM_DECOR_ALL : 0;
+            hints.decorations = flags & window_flags::decorated ? MWM_DECOR_ALL : 0;
             g_ctx->xlib.XChangeProperty(dpy, window, g_ctx->wm.MOTIF_WM_HINTS, g_ctx->wm.MOTIF_WM_HINTS, 32,
                                         PropModeReplace, reinterpret_cast<unsigned char *>(&hints),
                                         sizeof(hints) / sizeof(long));
         }
 
-        acul::string get_window_title(WindowData *window_data)
+        acul::string get_window_title(window_data *window_data)
         {
-            auto *x11_data = (X11WindowData *)window_data;
+            auto *x11_data = (x11_window_data *)window_data;
             auto &xlib = g_ctx->xlib;
             Atom actual_type;
             int actual_format;
@@ -365,9 +362,9 @@ namespace awin
             return {};
         }
 
-        void set_window_title(WindowData *window_data, const acul::string &title)
+        void set_window_title(window_data *window_data, const acul::string &title)
         {
-            auto *x11_data = (X11WindowData *)window_data;
+            auto *x11_data = (x11_window_data *)window_data;
             auto &xlib = g_ctx->xlib;
             const char *pTitle = title.c_str();
             if (g_ctx->utf8)
@@ -381,9 +378,9 @@ namespace awin
             xlib.XFlush(g_ctx->display);
         }
 
-        void enable_fullscreen(WindowData *window_data)
+        void enable_fullscreen(window_data *window_data)
         {
-            auto *x11 = (X11WindowData *)window_data;
+            auto *x11 = (x11_window_data *)window_data;
             if (!g_ctx->wm.NET_WM_STATE || !g_ctx->wm.NET_WM_STATE_FULLSCREEN) return;
 
             XEvent e = {};
@@ -402,9 +399,9 @@ namespace awin
             g_ctx->xlib.XFlush(g_ctx->display);
         }
 
-        void disable_fullscreen(WindowData *window_data)
+        void disable_fullscreen(window_data *window_data)
         {
-            auto *x11 = (X11WindowData *)window_data;
+            auto *x11 = (x11_window_data *)window_data;
             if (!g_ctx->wm.NET_WM_STATE || !g_ctx->wm.NET_WM_STATE_FULLSCREEN) return;
 
             XEvent e = {};
@@ -423,8 +420,8 @@ namespace awin
             g_ctx->xlib.XFlush(g_ctx->display);
         }
 
-        bool bind_wm_to_window(X11WindowData *window, const acul::string &title, i32 width, i32 height,
-                               WindowFlags flags)
+        bool bind_wm_to_window(x11_window_data *window, const acul::string &title, i32 width, i32 height,
+                               window_flags flags)
         {
             auto &xlib = g_ctx->xlib;
             if (g_ctx->wm.NET_WM_STATE)
@@ -432,7 +429,7 @@ namespace awin
                 Atom states[3];
                 int count = 0;
 
-                if (flags & WindowFlagBits::maximized && g_ctx->wm.NET_WM_STATE_MAXIMIZED_VERT &&
+                if (flags & window_flags::maximized && g_ctx->wm.NET_WM_STATE_MAXIMIZED_VERT &&
                     g_ctx->wm.NET_WM_STATE_MAXIMIZED_HORZ)
                 {
                     states[count++] = g_ctx->wm.NET_WM_STATE_MAXIMIZED_VERT;
@@ -489,7 +486,7 @@ namespace awin
                     return false;
                 }
 
-                if (!(flags & WindowFlagBits::resizable))
+                if (!(flags & window_flags::resizable))
                 {
                     hints->flags |= (PMinSize | PMaxSize);
                     hints->min_width = hints->max_width = width;
@@ -512,17 +509,12 @@ namespace awin
                 XClassHint *hint = xlib.XAllocClassHint();
 
                 const char *resource_name = getenv("RESOURCE_NAME");
-                if (resource_name && strlen(resource_name))
-                    hint->res_name = (char *)resource_name;
-                else if (!title.empty())
-                    hint->res_name = (char *)title.c_str();
-                else
-                    hint->res_name = (char *)"window-application";
+                if (resource_name && strlen(resource_name)) hint->res_name = (char *)resource_name;
+                else if (!title.empty()) hint->res_name = (char *)title.c_str();
+                else hint->res_name = (char *)"window-application";
 
-                if (!title.empty())
-                    hint->res_class = (char *)title.c_str();
-                else
-                    hint->res_class = (char *)"Window-Application";
+                if (!title.empty()) hint->res_class = (char *)title.c_str();
+                else hint->res_class = (char *)"Window-Application";
 
                 xlib.XSetClassHint(g_ctx->display, window->window, hint);
                 xlib.XFree(hint);
@@ -557,7 +549,7 @@ namespace awin
             return true;
         }
 
-        inline bool wait_for_visibility_notify(X11WindowData *window_data)
+        inline bool wait_for_visibility_notify(x11_window_data *window_data)
         {
             XEvent dummy;
             f64 timeout = 0.1;
@@ -566,13 +558,13 @@ namespace awin
             return true;
         }
 
-        void show_window(WindowData *window_data)
+        void show_window(window_data *window_data)
         {
-            auto *x11 = (X11WindowData *)window_data;
+            auto *x11 = (x11_window_data *)window_data;
             g_ctx->xlib.XMapWindow(g_ctx->display, x11->window);
             wait_for_visibility_notify(x11);
 
-            if (window_data->flags & WindowFlagBits::maximized)
+            if (window_data->flags & window_flags::maximized)
             {
                 XEvent ev{};
                 ev.xclient.type = ClientMessage;
@@ -589,9 +581,9 @@ namespace awin
             }
         }
 
-        void hide_window(WindowData *window_data)
+        void hide_window(window_data *window_data)
         {
-            auto *x11 = (X11WindowData *)window_data;
+            auto *x11 = (x11_window_data *)window_data;
             g_ctx->xlib.XUnmapWindow(g_ctx->display, x11->window);
             g_ctx->xlib.XFlush(g_ctx->display);
         }
@@ -608,13 +600,13 @@ namespace awin
         }
 
         // Returns whether the window is iconified
-        static int get_window_state(X11WindowData *window)
+        static int get_window_state(x11_window_data *window)
         {
             int result = WithdrawnState;
             struct
             {
                 CARD32 state;
-                Window icon;
+                ::Window icon;
             } *state = NULL;
 
             if (get_window_property(window->window, g_ctx->wm.WM_STATE, g_ctx->wm.WM_STATE, (unsigned char **)&state) >=
@@ -627,7 +619,7 @@ namespace awin
         }
 
         // Sends an EWMH or ICCCM event to the window manager
-        static void send_event_to_wm(X11WindowData *window_data, Atom type, long a, long b, long c, long d, long e)
+        static void send_event_to_wm(x11_window_data *window_data, Atom type, long a, long b, long c, long d, long e)
         {
             XEvent event = {ClientMessage};
             event.xclient.window = window_data->window;
@@ -644,7 +636,7 @@ namespace awin
         }
 
         // Grabs the cursor and confines it to the window
-        static void capture_cursor(X11WindowData *window_data)
+        static void capture_cursor(x11_window_data *window_data)
         {
             g_ctx->xlib.XGrabPointer(g_ctx->display, window_data->window, True,
                                      ButtonPressMask | ButtonReleaseMask | PointerMotionMask, GrabModeAsync,
@@ -654,9 +646,9 @@ namespace awin
         // Ungrabs the cursor
         static void release_cursor() { g_ctx->xlib.XUngrabPointer(g_ctx->display, CurrentTime); }
 
-        acul::ipoint32 get_cursor_position(WindowData *window_data)
+        acul::ipoint32 get_cursor_position(window_data *window_data)
         {
-            auto *x11_data = (X11WindowData *)window_data;
+            auto *x11_data = (x11_window_data *)window_data;
             auto &xlib = g_ctx->xlib;
             XID root_return, child_return;
             int root_x, root_y, win_x, win_y;
@@ -668,11 +660,11 @@ namespace awin
             return {};
         }
 
-        void set_cursor_position(WindowData *window_data, acul::ipoint32 position)
+        void set_cursor_position(window_data *window_data, acul::ipoint32 position)
         {
             acul::ipoint abs_pos;
             auto &xlib = g_ctx->xlib;
-            auto *xd = reinterpret_cast<X11WindowData *>(window_data);
+            auto *xd = reinterpret_cast<x11_window_data *>(window_data);
             xlib.XTranslateCoordinates(g_ctx->display, xd->window, g_ctx->root, position.x, position.y, &abs_pos.x,
                                        &abs_pos.y, &g_ctx->helper_window);
             xlib.XWarpPointer(g_ctx->display, g_ctx->root, g_ctx->root, 0, 0, 0, 0, abs_pos.x, abs_pos.y);
@@ -680,12 +672,12 @@ namespace awin
         }
 
         // From __os_linux_keys.cpp
-        void on_key_press(XEvent *, unsigned int, Bool, X11WindowData *);
-        void on_key_release(XEvent *, unsigned int, X11WindowData *);
-        void on_btn_press(XEvent *, X11WindowData *);
-        void on_btn_release(XEvent *, X11WindowData *);
+        void on_key_press(XEvent *, unsigned int, Bool, x11_window_data *);
+        void on_key_release(XEvent *, unsigned int, x11_window_data *);
+        void on_btn_press(XEvent *, x11_window_data *);
+        void on_btn_release(XEvent *, x11_window_data *);
 
-        void on_client_msg(XEvent *event, WindowData *window_data)
+        void on_client_msg(XEvent *event, window_data *window_data)
         {
             auto &xlib = g_ctx->xlib;
             if (event->xclient.message_type == g_ctx->wm.WM_PROTOCOLS)
@@ -693,7 +685,7 @@ namespace awin
                 const Atom protocol = event->xclient.data.l[0];
                 if (protocol == None) return;
                 if (protocol == g_ctx->wm.WM_DELETE_WINDOW)
-                    set_window_state_flag(window_data->state_flags, WindowStateFlagBits::ready_to_close, true);
+                    set_window_state_flag(window_data->state_flags, window_state_flags::ready_to_close, true);
                 else if (protocol == g_ctx->wm.NET_WM_PING)
                 {
                     // The window manager is pinging the application to ensure
@@ -707,7 +699,7 @@ namespace awin
             // todo: make DnD here
         }
 
-        bool is_window_maximized(X11WindowData *window_data)
+        bool is_window_maximized(x11_window_data *window_data)
         {
             Atom *states;
             bool maximized = false;
@@ -778,9 +770,9 @@ namespace awin
                 if (XIMaskIsSet(raw->valuators.mask, 0)) delta.x = raw->raw_values[idx++];
                 if (XIMaskIsSet(raw->valuators.mask, 1)) delta.y = raw->raw_values[idx++];
                 if (g_ctx->focused_window)
-                    acul::events::dispatch_event_group<PosEvent>(g_env->events.mouse_move_delta,
-                                                                 event_id::mouse_move_delta,
-                                                                 g_ctx->focused_window->owner, delta);
+                    acul::events::dispatch_event_group<pos_event>(g_env->events.mouse_move_delta,
+                                                                  event_id::mouse_move_delta,
+                                                                  g_ctx->focused_window->owner, delta);
                 xlib.XFreeEventData(g_ctx->display, &event->xcookie);
                 return;
             }
@@ -802,8 +794,8 @@ namespace awin
             }
 
             auto &randr = xlib.randr;
-            if (randr.init && (event->type == randr.event_base + RRScreenChangeNotify ||
-                               event->type == randr.event_base + RRNotify))
+            if (randr.init &&
+                (event->type == randr.event_base + RRScreenChangeNotify || event->type == randr.event_base + RRNotify))
             {
                 if (randr.XRRUpdateConfiguration) randr.XRRUpdateConfiguration(event);
                 poll_monitors(g_env->monitors);
@@ -811,8 +803,8 @@ namespace awin
                 return;
             }
 
-            X11WindowData *window_data = nullptr;
-            if (xlib.XFindContext(g_ctx->display, event->xany.window, g_ctx->context, (XPointer *)&window_data) != 0)
+            x11_window_data *window_data = nullptr;
+            if (xlib.XFindContext(g_ctx->display, event->xany.window, g_ctx->xcontext, (XPointer *)&window_data) != 0)
                 return;
 
             if (event->type == SelectionRequest)
@@ -840,10 +832,10 @@ namespace awin
                     return;
                 case EnterNotify:
                 {
-                    acul::events::dispatch_event_group<MouseEnterEvent>(g_env->events.mouse_enter, window_data->owner,
-                                                                        true);
+                    acul::events::dispatch_event_group<mouse_enter_event>(g_env->events.mouse_enter, window_data->owner,
+                                                                          true);
 
-                    if (!(window_data->state_flags & WindowStateFlagBits::cursor_hidden))
+                    if (!(window_data->state_flags & window_state_flags::cursor_hidden))
                     {
                         if (window_data->cursor && window_data->cursor->valid())
                             window_data->cursor->assign(window_data->owner);
@@ -851,21 +843,21 @@ namespace awin
                             platform::g_env->default_cursor.assign(window_data->owner);
                     }
                     acul::point dim{event->xcrossing.x, event->xcrossing.y};
-                    acul::events::dispatch_event_group<PosEvent>(g_env->events.mouse_move, event_id::mouse_move,
-                                                                 window_data->owner, dim);
+                    acul::events::dispatch_event_group<pos_event>(g_env->events.mouse_move, event_id::mouse_move,
+                                                                  window_data->owner, dim);
                     return;
                 }
                 case LeaveNotify:
                 {
-                    acul::events::dispatch_event_group<MouseEnterEvent>(g_env->events.mouse_enter, window_data->owner,
-                                                                        false);
+                    acul::events::dispatch_event_group<mouse_enter_event>(g_env->events.mouse_enter, window_data->owner,
+                                                                          false);
                     return;
                 }
                 case MotionNotify:
                 {
                     acul::point pos{event->xmotion.x, event->xmotion.y};
-                    acul::events::dispatch_event_group<PosEvent>(g_env->events.mouse_move, event_id::mouse_move,
-                                                                 window_data->owner, pos);
+                    acul::events::dispatch_event_group<pos_event>(g_env->events.mouse_move, event_id::mouse_move,
+                                                                  window_data->owner, pos);
                     return;
                 }
                 case ConfigureNotify:
@@ -891,10 +883,10 @@ namespace awin
                     if (window_data->window_pos != pos)
                     {
                         window_data->window_pos = pos;
-                        if (!(window_data->flags & (WindowFlagBits::maximized | WindowFlagBits::fullscreen)))
+                        if (!(window_data->flags & (window_flags::maximized | window_flags::fullscreen)))
                             update_window_monitor_by_overlap(window_data);
-                        acul::events::dispatch_event_group<PosEvent>(g_env->events.move, event_id::move,
-                                                                     window_data->owner, pos);
+                        acul::events::dispatch_event_group<pos_event>(g_env->events.move, event_id::move,
+                                                                      window_data->owner, pos);
                     }
                     if (dimenstions != window_data->dimenstions) dispatch_tracked_resize(window_data, dimenstions);
                     return;
@@ -911,12 +903,12 @@ namespace awin
                         // key chords and window dragging
                         return;
                     }
-                    if (window_data->state_flags & WindowStateFlagBits::cursor_hidden) capture_cursor(window_data);
+                    if (window_data->state_flags & window_state_flags::cursor_hidden) capture_cursor(window_data);
                     if (window_data->ic) xlib.XSetICFocus(window_data->ic);
 
-                    set_window_state_flag(window_data->state_flags, WindowStateFlagBits::focused, true);
-                    set_window_state_flag(window_data->state_flags, WindowStateFlagBits::accepts_surface_update, true);
-                    acul::events::dispatch_event_group<FocusEvent>(g_env->events.focus, window_data->owner, true);
+                    set_window_state_flag(window_data->state_flags, window_state_flags::focused, true);
+                    set_window_state_flag(window_data->state_flags, window_state_flags::accepts_surface_update, true);
+                    acul::events::dispatch_event_group<focus_event>(g_env->events.focus, window_data->owner, true);
                     toogle_rid(true);
                     g_ctx->focused_window = window_data;
                     return;
@@ -929,12 +921,12 @@ namespace awin
                         // key chords and window dragging
                         return;
                     }
-                    if (window_data->state_flags & WindowStateFlagBits::cursor_hidden) release_cursor();
+                    if (window_data->state_flags & window_state_flags::cursor_hidden) release_cursor();
                     if (window_data->ic) xlib.XUnsetICFocus(window_data->ic);
 
-                    set_window_state_flag(window_data->state_flags, WindowStateFlagBits::focused, false);
-                    set_window_state_flag(window_data->state_flags, WindowStateFlagBits::accepts_surface_update, false);
-                    acul::events::dispatch_event_group<FocusEvent>(g_env->events.focus, window_data->owner, false);
+                    set_window_state_flag(window_data->state_flags, window_state_flags::focused, false);
+                    set_window_state_flag(window_data->state_flags, window_state_flags::accepts_surface_update, false);
+                    acul::events::dispatch_event_group<focus_event>(g_env->events.focus, window_data->owner, false);
                     toogle_rid(false);
                     return;
                 }
@@ -948,38 +940,34 @@ namespace awin
                         if (state != IconicState && state != NormalState) return;
 
                         const bool iconified = (state == IconicState);
-                        const bool already = (window_data->flags & WindowFlagBits::minimized);
+                        const bool already = (window_data->flags & window_flags::minimized);
 
                         if (iconified != already)
                         {
-                            if (iconified)
-                                window_data->flags |= WindowFlagBits::minimized;
-                            else
-                                window_data->flags &= ~WindowFlagBits::minimized;
+                            if (iconified) window_data->flags |= window_flags::minimized;
+                            else window_data->flags &= ~window_flags::minimized;
 
-                            acul::events::dispatch_event_group<StateEvent>(g_env->events.minimize, event_id::minimize,
-                                                                           window_data->owner, iconified);
+                            acul::events::dispatch_event_group<state_event>(g_env->events.minimize, event_id::minimize,
+                                                                            window_data->owner, iconified);
                         }
                     }
                     else if (event->xproperty.atom == g_ctx->wm.NET_WM_STATE)
                     {
                         // A WM may clear maximization while withdrawing an unmapped window.
                         // Preserve the requested state for show_window() and session restoration.
-                        if (window_data->flags & WindowFlagBits::hidden) return;
+                        if (window_data->flags & window_flags::hidden) return;
                         const bool maximized = is_window_maximized(window_data);
-                        const bool already = (window_data->flags & WindowFlagBits::maximized);
+                        const bool already = (window_data->flags & window_flags::maximized);
 
                         if (maximized != already)
                         {
-                            if (maximized)
-                                window_data->flags |= WindowFlagBits::maximized;
-                            else
-                                window_data->flags &= ~WindowFlagBits::maximized;
+                            if (maximized) window_data->flags |= window_flags::maximized;
+                            else window_data->flags &= ~window_flags::maximized;
 
                             update_normal_hints(window_data, window_data->dimenstions);
 
-                            acul::events::dispatch_event_group<StateEvent>(g_env->events.maximize, event_id::maximize,
-                                                                           window_data->owner, maximized);
+                            acul::events::dispatch_event_group<state_event>(g_env->events.maximize, event_id::maximize,
+                                                                            window_data->owner, maximized);
                         }
                     }
 
@@ -990,7 +978,7 @@ namespace awin
             }
         }
 
-        bool prepare_window_wm_hints(X11WindowData *x11_data, WindowFlags flags, acul::ipoint32 dim,
+        bool prepare_window_wm_hints(x11_window_data *x11_data, window_flags flags, acul::ipoint32 dim,
                                      const acul::string &title)
         {
             auto &xlib = g_ctx->xlib;
@@ -999,7 +987,7 @@ namespace awin
             {
                 XWMHints *hints = xlib.XAllocWMHints();
                 hints->flags = StateHint;
-                hints->initial_state = (flags & WindowFlagBits::minimized) ? IconicState : NormalState;
+                hints->initial_state = (flags & window_flags::minimized) ? IconicState : NormalState;
                 xlib.XSetWMHints(g_ctx->display, x11_data->window, hints);
                 xlib.XFree(hints);
             }
@@ -1049,7 +1037,7 @@ namespace awin
                     return false;
                 }
 
-                if (!(flags & WindowFlagBits::resizable))
+                if (!(flags & window_flags::resizable))
                 {
                     hints->flags |= (PMinSize | PMaxSize);
                     hints->min_width = hints->max_width = dim.x;
@@ -1070,8 +1058,7 @@ namespace awin
                 bool is_title_valid = !title.empty();
                 if (resource_name && acul::null_terminated_length(resource_name))
                     hint->res_name = (char *)resource_name;
-                else
-                    hint->res_name = is_title_valid ? (char *)title.c_str() : (char *)"awin-application";
+                else hint->res_name = is_title_valid ? (char *)title.c_str() : (char *)"awin-application";
                 hint->res_class = is_title_valid ? (char *)title.c_str() : (char *)"awin-Application";
                 xlib.XSetClassHint(g_ctx->display, x11_data->window, hint);
                 xlib.XFree(hint);
@@ -1079,7 +1066,7 @@ namespace awin
             return true;
         }
 
-        inline void get_window_pos(const X11WindowData *window_data, acul::ipoint32 &pos)
+        inline void get_window_pos(const x11_window_data *window_data, acul::ipoint32 &pos)
         {
             XID dummy;
             g_ctx->xlib.XTranslateCoordinates(g_ctx->display, window_data->window, g_ctx->root, 0, 0, &pos.x, &pos.y,
@@ -1093,18 +1080,19 @@ namespace awin
             return {attribs.width, attribs.height};
         }
 
-        acul::ipoint32 get_window_size(const Window &window)
+        acul::ipoint32 get_window_size(const window &window)
         {
             return get_window_size(native_access::get_x11_window_handle(window));
         }
 
-        bool create_window(WindowData *window_data, const acul::string &title, i32 width, i32 height, WindowFlags flags)
+        bool create_window(window_data *window_data, const acul::string &title, i32 width, i32 height,
+                           window_flags flags)
         {
             auto &xlib = g_ctx->xlib;
             Visual *visual = DefaultVisual(g_ctx->display, g_ctx->screen);
             int depth = DefaultDepth(g_ctx->display, g_ctx->screen);
             // Create a colormap based on the visual used by the current context
-            auto *x11_data = (X11WindowData *)window_data;
+            auto *x11_data = (x11_window_data *)window_data;
             x11_data->colormap = xlib.XCreateColormap(g_ctx->display, g_ctx->root, visual, AllocNone);
 
             XSetWindowAttributes wa = {0};
@@ -1118,10 +1106,9 @@ namespace awin
             unsigned long attribute_mask = CWBorderPixel | CWColormap | CWEventMask | CWBitGravity;
             if (g_env->has_active_window_hints && g_env->active_window_background_hint.enabled)
             {
-                wa.background_pixel =
-                    (static_cast<unsigned long>(g_env->active_window_background_hint.r) << 16) |
-                    (static_cast<unsigned long>(g_env->active_window_background_hint.g) << 8) |
-                    static_cast<unsigned long>(g_env->active_window_background_hint.b);
+                wa.background_pixel = (static_cast<unsigned long>(g_env->active_window_background_hint.r) << 16) |
+                                      (static_cast<unsigned long>(g_env->active_window_background_hint.g) << 8) |
+                                      static_cast<unsigned long>(g_env->active_window_background_hint.b);
                 attribute_mask |= CWBackPixel;
             }
             grab_error_handler();
@@ -1137,7 +1124,7 @@ namespace awin
                 return false;
             }
             AWIN_LOG_INFO("created X11 window: %lu", x11_data->window);
-            xlib.XSaveContext(g_ctx->display, x11_data->window, g_ctx->context, (XPointer)x11_data);
+            xlib.XSaveContext(g_ctx->display, x11_data->window, g_ctx->xcontext, (XPointer)x11_data);
             window_data->flags = flags;
             apply_motif_hints(g_ctx->display, x11_data->window, flags);
 
@@ -1145,7 +1132,7 @@ namespace awin
             if (g_ctx->wm.NET_WM_STATE)
             {
                 acul::vector<Atom> wm_states;
-                if ((flags & WindowFlagBits::fullscreen))
+                if ((flags & window_flags::fullscreen))
                 {
                     if (g_ctx->wm.NET_WM_STATE_FULLSCREEN) wm_states.push_back(g_ctx->wm.NET_WM_STATE_FULLSCREEN);
                     if (g_ctx->wm.NET_WM_BYPASS_COMPOSITOR)
@@ -1156,7 +1143,7 @@ namespace awin
                                              1);
                     }
                 }
-                if ((flags & WindowFlagBits::maximized) && g_ctx->wm.NET_WM_STATE_MAXIMIZED_VERT &&
+                if ((flags & window_flags::maximized) && g_ctx->wm.NET_WM_STATE_MAXIMIZED_VERT &&
                     g_ctx->wm.NET_WM_STATE_MAXIMIZED_HORZ)
                 {
                     wm_states.push_back(g_ctx->wm.NET_WM_STATE_MAXIMIZED_VERT);
@@ -1175,15 +1162,15 @@ namespace awin
             get_window_pos(x11_data, x11_data->window_pos);
             window_data->dimenstions = get_window_size(x11_data->window);
 
-            if (!(flags & WindowFlagBits::hidden)) show_window(window_data);
+            if (!(flags & window_flags::hidden)) show_window(window_data);
 
             window_data->cursor = &platform::g_env->default_cursor;
             return true;
         }
 
-        void destroy(WindowData *window_data)
+        void destroy(window_data *window_data)
         {
-            auto *x11_data = (X11WindowData *)window_data;
+            auto *x11_data = (x11_window_data *)window_data;
             auto &xlib = g_ctx->xlib;
             untrack_active_resize_window(x11_data);
 
@@ -1196,7 +1183,7 @@ namespace awin
             if (x11_data->window)
             {
                 AWIN_LOG_INFO("destroying Window: %lu", x11_data->window);
-                xlib.XDeleteContext(g_ctx->display, x11_data->window, g_ctx->context);
+                xlib.XDeleteContext(g_ctx->display, x11_data->window, g_ctx->xcontext);
                 xlib.XUnmapWindow(g_ctx->display, x11_data->window);
                 xlib.XDestroyWindow(g_ctx->display, x11_data->window);
                 x11_data->window = (XID)0;
@@ -1212,20 +1199,20 @@ namespace awin
             acul::release(x11_data);
         }
 
-        acul::ipoint32 get_window_position(WindowData *window)
+        acul::ipoint32 get_window_position(window_data *window)
         {
-            auto *x11_data = (X11WindowData *)window;
+            auto *x11_data = (x11_window_data *)window;
             ::Window dummy;
             acul::ipoint32 r;
             g_ctx->xlib.XTranslateCoordinates(g_ctx->display, x11_data->window, g_ctx->root, 0, 0, &r.x, &r.y, &dummy);
             return r;
         }
 
-        void set_window_position(WindowData *window, acul::ipoint32 position)
+        void set_window_position(window_data *window, acul::ipoint32 position)
         {
-            auto *x11_data = (X11WindowData *)window;
+            auto *x11_data = (x11_window_data *)window;
             auto &xlib = g_ctx->xlib;
-            if (window->flags & WindowFlagBits::hidden)
+            if (window->flags & window_flags::hidden)
             {
                 long supplied;
                 XSizeHints *hints = xlib.XAllocSizeHints();
@@ -1248,7 +1235,7 @@ namespace awin
         {
             auto &xlib = g_ctx->xlib;
             acul::point<long> work_dimensions = {DisplayWidth(g_ctx->display, g_ctx->screen),
-                                                   DisplayHeight(g_ctx->display, g_ctx->screen)};
+                                                 DisplayHeight(g_ctx->display, g_ctx->screen)};
 
             Atom type;
             int format;
@@ -1268,19 +1255,19 @@ namespace awin
             return work_dimensions;
         }
 
-        void center_window(WindowData *window)
+        void center_window(window_data *window)
         {
             auto &xlib = g_ctx->xlib;
             const auto work = get_primary_work_dimensions();
             acul::point<long> center = {(work.x - window->dimenstions.x) / 2, (work.y - window->dimenstions.y) / 2};
             if (center.y < 0) center.y = 0;
-            auto *x11_data = (X11WindowData *)window;
+            auto *x11_data = (x11_window_data *)window;
             xlib.XMoveResizeWindow(g_ctx->display, x11_data->window, center.x, center.y, window->dimenstions.x,
                                    window->dimenstions.y);
             xlib.XFlush(g_ctx->display);
         }
 
-        static void update_normal_hints(X11WindowData *window_data, acul::ipoint32 dim, bool ignore_resize_limit)
+        static void update_normal_hints(x11_window_data *window_data, acul::ipoint32 dim, bool ignore_resize_limit)
         {
             auto &xlib = g_ctx->xlib;
             XSizeHints *hints = xlib.XAllocSizeHints();
@@ -1291,10 +1278,10 @@ namespace awin
 
             hints->flags &= ~(PMinSize | PMaxSize | PAspect);
 
-            if (window_data->flags & WindowFlagBits::resizable)
+            if (window_data->flags & window_flags::resizable)
             {
                 // The configured minimum applies to normal windows, not the WM's maximized work area.
-                if (!ignore_resize_limit && !(window_data->flags & WindowFlagBits::maximized) &&
+                if (!ignore_resize_limit && !(window_data->flags & window_flags::maximized) &&
                     window_data->resize_limit.x != AWIN_DONT_CARE && window_data->resize_limit.y != AWIN_DONT_CARE)
                 {
                     hints->flags |= PMinSize;
@@ -1313,29 +1300,29 @@ namespace awin
             xlib.XFree(hints);
         }
 
-        void update_resize_limit(WindowData *window)
+        void update_resize_limit(window_data *window)
         {
-            update_normal_hints((X11WindowData *)window, window->dimenstions);
+            update_normal_hints((x11_window_data *)window, window->dimenstions);
             g_ctx->xlib.XFlush(g_ctx->display);
         }
 
-        void minimize_window(WindowData *window)
+        void minimize_window(window_data *window)
         {
-            auto *x11_data = (X11WindowData *)window;
+            auto *x11_data = (x11_window_data *)window;
             auto &xlib = g_ctx->xlib;
             xlib.XIconifyWindow(g_ctx->display, x11_data->window, g_ctx->screen);
             xlib.XFlush(g_ctx->display);
         }
 
-        void maximize_window(WindowData *window)
+        void maximize_window(window_data *window)
         {
             if (!g_ctx->wm.NET_WM_STATE || !g_ctx->wm.NET_WM_STATE_MAXIMIZED_VERT ||
                 !g_ctx->wm.NET_WM_STATE_MAXIMIZED_HORZ)
                 return;
             auto &xlib = g_ctx->xlib;
-            auto *x11_data = (X11WindowData *)window;
+            auto *x11_data = (x11_window_data *)window;
             update_normal_hints(x11_data, window->dimenstions, true);
-            if (window->flags & WindowFlagBits::hidden)
+            if (window->flags & window_flags::hidden)
             {
                 Atom *states = NULL;
                 unsigned long count =
@@ -1415,12 +1402,15 @@ namespace awin
             }
         }
 
-        f32 get_dpi(WindowData *) { return g_ctx->dpi.x; }
+        f32 get_dpi(window_data *) { return g_ctx->dpi.x; }
 
-        void set_window_icon(WindowData *w, const acul::vector<Image> &images)
+        void set_window_icon(window_data *w, const acul::vector<image> &images)
         {
             size_t total = 0;
-            for (const auto &img : images) { total += 2 + size_t(img.dimenstions.x) * size_t(img.dimenstions.y); }
+            for (const auto &img : images)
+            {
+                total += 2 + size_t(img.dimenstions.x) * size_t(img.dimenstions.y);
+            }
 
             acul::vector<unsigned long> buf;
             buf.reserve(total);
@@ -1446,7 +1436,7 @@ namespace awin
             }
 
             auto &xlib = g_ctx->xlib;
-            auto *window = reinterpret_cast<X11WindowData *>(w);
+            auto *window = reinterpret_cast<x11_window_data *>(w);
             xlib.XChangeProperty(g_ctx->display, window->window, g_ctx->wm.NET_WM_ICON, XA_CARDINAL, 32,
                                  PropModeReplace, reinterpret_cast<const unsigned char *>(buf.data()),
                                  static_cast<int>(buf.size()));
@@ -1463,7 +1453,7 @@ namespace awin
             return g_ctx->xlib.XCreateFontCursor(display, fallback_shape);
         }
 
-        Cursor::Platform *create_cursor(Cursor::Type type)
+        cursor::platform *create_cursor(cursor::type type)
         {
             struct Shape
             {
@@ -1471,17 +1461,17 @@ namespace awin
                 unsigned int fallback;
             };
 
-            static const acul::hashmap<Cursor::Type, Shape> cursor_map = {
-                {Cursor::Type::arrow, {"left_ptr", XC_left_ptr}},
-                {Cursor::Type::ibeam, {"xterm", XC_xterm}},
-                {Cursor::Type::crosshair, {"crosshair", XC_crosshair}},
-                {Cursor::Type::hand, {"hand2", XC_hand2}},
-                {Cursor::Type::resize_ew, {"sb_h_double_arrow", XC_sb_h_double_arrow}},
-                {Cursor::Type::resize_ns, {"sb_v_double_arrow", XC_sb_v_double_arrow}},
-                {Cursor::Type::resize_nwse, {"bottom_right_corner", XC_bottom_right_corner}},
-                {Cursor::Type::resize_nesw, {"bottom_left_corner", XC_bottom_left_corner}},
-                {Cursor::Type::resize_all, {"fleur", XC_fleur}},
-                {Cursor::Type::not_allowed, {"not-allowed", XC_pirate}}, // fallback shape
+            static const acul::hashmap<cursor::type, Shape> cursor_map = {
+                {cursor::type::arrow, {"left_ptr", XC_left_ptr}},
+                {cursor::type::ibeam, {"xterm", XC_xterm}},
+                {cursor::type::crosshair, {"crosshair", XC_crosshair}},
+                {cursor::type::hand, {"hand2", XC_hand2}},
+                {cursor::type::resize_ew, {"sb_h_double_arrow", XC_sb_h_double_arrow}},
+                {cursor::type::resize_ns, {"sb_v_double_arrow", XC_sb_v_double_arrow}},
+                {cursor::type::resize_nwse, {"bottom_right_corner", XC_bottom_right_corner}},
+                {cursor::type::resize_nesw, {"bottom_left_corner", XC_bottom_left_corner}},
+                {cursor::type::resize_all, {"fleur", XC_fleur}},
+                {cursor::type::not_allowed, {"not-allowed", XC_pirate}}, // fallback shape
             };
 
             auto it = cursor_map.find(type);
@@ -1489,59 +1479,55 @@ namespace awin
 
             const auto &entry = it->second;
 
-            auto *cursor = acul::alloc<X11Cursor>();
+            auto *cursor = acul::alloc<x11_cursor>();
             cursor->handle = load_system_cursor(g_ctx->display, entry.name, entry.fallback);
             return cursor;
         }
 
-        void assign_cursor(Window *window, Cursor::Platform *cursor)
+        void assign_cursor(window *window, cursor::platform *cursor)
         {
-            auto *x11_cursor = (X11Cursor *)cursor;
+            auto *x11_cursor = (struct x11_cursor *)cursor;
             auto &xlib = g_ctx->xlib;
-            auto *x11_data = (X11WindowData *)get_window_data(*window);
-            if (x11_cursor->handle)
-                xlib.XDefineCursor(g_ctx->display, x11_data->window, x11_cursor->handle);
-            else
-                xlib.XUndefineCursor(g_ctx->display, x11_data->window);
+            auto *x11_data = (x11_window_data *)get_window_data(*window);
+            if (x11_cursor->handle) xlib.XDefineCursor(g_ctx->display, x11_data->window, x11_cursor->handle);
+            else xlib.XUndefineCursor(g_ctx->display, x11_data->window);
             xlib.XFlush(g_ctx->display);
         }
 
-        void destroy_cursor(Cursor::Platform *cursor)
+        void destroy_cursor(cursor::platform *cursor)
         {
-            auto *x11_cursor = (X11Cursor *)cursor;
+            auto *x11_cursor = (struct x11_cursor *)cursor;
             if (x11_cursor->handle) g_ctx->xlib.XFreeCursor(g_ctx->display, x11_cursor->handle);
             acul::release(x11_cursor);
         }
 
-        bool is_cursor_valid(const Cursor::Platform *cursor)
+        bool is_cursor_valid(const cursor::platform *cursor)
         {
-            auto *x11_cursor = (X11Cursor *)cursor;
+            auto *x11_cursor = (struct x11_cursor *)cursor;
             return x11_cursor->handle != 0;
         }
 
-        void hide_cursor(WindowData *window_data)
+        void hide_cursor(window_data *window_data)
         {
-            auto *x11_data = (X11WindowData *)window_data;
-            if (window_data->state_flags & WindowStateFlagBits::cursor_hidden) return;
+            auto *x11_data = (x11_window_data *)window_data;
+            if (window_data->state_flags & window_state_flags::cursor_hidden) return;
             g_ctx->xlib.XDefineCursor(g_ctx->display, x11_data->window, g_ctx->hidden_cursor.handle);
             g_ctx->xlib.XFlush(g_ctx->display);
-            set_window_state_flag(window_data->state_flags, WindowStateFlagBits::cursor_hidden, true);
+            set_window_state_flag(window_data->state_flags, window_state_flags::cursor_hidden, true);
         }
 
-        void show_cursor(Window *window, WindowData *window_data)
+        void show_cursor(window *window, window_data *window_data)
         {
-            if (!(window_data->state_flags & WindowStateFlagBits::cursor_hidden)) return;
-            if (window_data->cursor && window_data->cursor->valid())
-                window_data->cursor->assign(window);
-            else if (platform::g_env->default_cursor.valid())
-                platform::g_env->default_cursor.assign(window);
-            set_window_state_flag(window_data->state_flags, WindowStateFlagBits::cursor_hidden, false);
+            if (!(window_data->state_flags & window_state_flags::cursor_hidden)) return;
+            if (window_data->cursor && window_data->cursor->valid()) window_data->cursor->assign(window);
+            else if (platform::g_env->default_cursor.valid()) platform::g_env->default_cursor.assign(window);
+            set_window_state_flag(window_data->state_flags, window_state_flags::cursor_hidden, false);
         }
 
     } // namespace platform::x11
 
-    ::Window native_access::get_x11_window_handle(const Window &window)
+    ::Window native_access::get_x11_window_handle(const window &window)
     {
-        return static_cast<platform::x11::X11WindowData *>(get_window_data(window))->window;
+        return static_cast<platform::x11::x11_window_data *>(get_window_data(window))->window;
     }
 } // namespace awin

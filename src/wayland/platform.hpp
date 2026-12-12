@@ -7,7 +7,7 @@
 #include <linux/input-event-codes.h>
 #include "../linux_pd.hpp"
 #include "loaders.hpp"
-// Client
+// client
 #define wl_display_connect           awin::platform::wayland::g_ctx->wl.client.wl_display_connect
 #define wl_display_flush             awin::platform::wayland::g_ctx->wl.client.wl_display_flush
 #define wl_display_cancel_read       awin::platform::wayland::g_ctx->wl.client.wl_display_cancel_read
@@ -136,22 +136,22 @@ struct wl_cursor
 
 namespace awin::platform::wayland
 {
-    struct Offer
+    struct offer
     {
         wl_data_offer *offer;
         bool text_plain_utf8;
         bool text_uri_list;
     };
 
-    struct WaylandLoader
+    struct wayland_loader
     {
-        ClientLoader client;
-        XKBLoader xkb;
-        WaylandCursorLoader cursor;
-        LibdecorLoader libdecor;
+        client_loader client;
+        xkb_loader xkb;
+        wayland_cursor_loader cursor;
+        libdecor_loader libdecor;
     };
 
-    struct Output
+    struct output
     {
         acul::string name;
         u32 name_id;
@@ -159,147 +159,147 @@ namespace awin::platform::wayland
         acul::ipoint32 pos, physical_size, dimensions;
         int current_mode;
         i32 scale;
-        acul::vector<struct WaylandWindowData *> windows;
+        acul::vector<struct wayland_window_data *> windows;
     };
 
-    struct OutputScale
+    struct output_scale
     {
         wl_output *output;
         i32 factor;
     };
 
-    struct KeyTraits
+    struct key_traits
     {
         using value_type = uint16_t;
-        using enum_type = io::Key;
+        using enum_type = io::key;
 
-        static constexpr enum_type unknown = io::Key::unknown;
+        static constexpr enum_type unknown = io::key::unknown;
 
         static consteval void fill_lut_table(acul::array<enum_type, 256> &a)
         {
-            a[KEY_SPACE] = io::Key::space;
-            a[KEY_APOSTROPHE] = io::Key::apostroph;
-            a[KEY_COMMA] = io::Key::comma;
-            a[KEY_MINUS] = io::Key::minus;
-            a[KEY_DOT] = io::Key::period;
-            a[KEY_SLASH] = io::Key::slash;
-            a[KEY_0] = io::Key::d0;
-            a[KEY_1] = io::Key::d1;
-            a[KEY_2] = io::Key::d2;
-            a[KEY_3] = io::Key::d3;
-            a[KEY_4] = io::Key::d4;
-            a[KEY_5] = io::Key::d5;
-            a[KEY_6] = io::Key::d6;
-            a[KEY_7] = io::Key::d7;
-            a[KEY_8] = io::Key::d8;
-            a[KEY_9] = io::Key::d9;
-            a[KEY_SEMICOLON] = io::Key::semicolon;
-            a[KEY_EQUAL] = io::Key::equal;
-            a[KEY_A] = io::Key::a;
-            a[KEY_B] = io::Key::b;
-            a[KEY_C] = io::Key::c;
-            a[KEY_D] = io::Key::d;
-            a[KEY_E] = io::Key::e;
-            a[KEY_F] = io::Key::f;
-            a[KEY_G] = io::Key::g;
-            a[KEY_H] = io::Key::h;
-            a[KEY_I] = io::Key::i;
-            a[KEY_J] = io::Key::j;
-            a[KEY_K] = io::Key::k;
-            a[KEY_L] = io::Key::l;
-            a[KEY_M] = io::Key::m;
-            a[KEY_N] = io::Key::n;
-            a[KEY_O] = io::Key::o;
-            a[KEY_P] = io::Key::p;
-            a[KEY_Q] = io::Key::q;
-            a[KEY_R] = io::Key::r;
-            a[KEY_S] = io::Key::s;
-            a[KEY_T] = io::Key::t;
-            a[KEY_U] = io::Key::u;
-            a[KEY_V] = io::Key::v;
-            a[KEY_W] = io::Key::w;
-            a[KEY_X] = io::Key::x;
-            a[KEY_Y] = io::Key::y;
-            a[KEY_Z] = io::Key::z;
-            a[KEY_LEFTBRACE] = io::Key::lbrace;
-            a[KEY_BACKSLASH] = io::Key::backslash;
-            a[KEY_RIGHTBRACE] = io::Key::rcontrol;
-            a[KEY_GRAVE] = io::Key::grave_accent;
-            a[KEY_ESC] = io::Key::escape;
-            a[KEY_ENTER] = io::Key::enter;
-            a[KEY_TAB] = io::Key::tab;
-            a[KEY_BACKSPACE] = io::Key::backspace;
-            a[KEY_INSERT] = io::Key::insert;
-            a[KEY_DELETE] = io::Key::del;
-            a[KEY_RIGHT] = io::Key::right;
-            a[KEY_LEFT] = io::Key::left;
-            a[KEY_DOWN] = io::Key::down;
-            a[KEY_UP] = io::Key::up;
-            a[KEY_PAGEUP] = io::Key::page_up;
-            a[KEY_PAGEDOWN] = io::Key::page_down;
-            a[KEY_HOME] = io::Key::home;
-            a[KEY_END] = io::Key::end;
-            a[KEY_CAPSLOCK] = io::Key::caps_lock;
-            a[KEY_SCROLLLOCK] = io::Key::scroll_lock;
-            a[KEY_NUMLOCK] = io::Key::num_lock;
-            a[KEY_PRINT] = io::Key::print_screen;
-            a[KEY_PAUSE] = io::Key::pause;
-            a[KEY_F1] = io::Key::f1;
-            a[KEY_F2] = io::Key::f2;
-            a[KEY_F3] = io::Key::f3;
-            a[KEY_F4] = io::Key::f4;
-            a[KEY_F5] = io::Key::f5;
-            a[KEY_F6] = io::Key::f6;
-            a[KEY_F7] = io::Key::f7;
-            a[KEY_F8] = io::Key::f8;
-            a[KEY_F9] = io::Key::f9;
-            a[KEY_F10] = io::Key::f10;
-            a[KEY_F11] = io::Key::f11;
-            a[KEY_F12] = io::Key::f12;
-            a[KEY_F13] = io::Key::f13;
-            a[KEY_F14] = io::Key::f14;
-            a[KEY_F15] = io::Key::f15;
-            a[KEY_F16] = io::Key::f16;
-            a[KEY_F17] = io::Key::f17;
-            a[KEY_F18] = io::Key::f18;
-            a[KEY_F19] = io::Key::f19;
-            a[KEY_F20] = io::Key::f20;
-            a[KEY_F21] = io::Key::f21;
-            a[KEY_F22] = io::Key::f22;
-            a[KEY_F23] = io::Key::f23;
-            a[KEY_F24] = io::Key::f24;
-            a[KEY_KP0] = io::Key::kp_0;
-            a[KEY_KP1] = io::Key::kp_1;
-            a[KEY_KP2] = io::Key::kp_2;
-            a[KEY_KP3] = io::Key::kp_3;
-            a[KEY_KP4] = io::Key::kp_4;
-            a[KEY_KP5] = io::Key::kp_5;
-            a[KEY_KP6] = io::Key::kp_6;
-            a[KEY_KP7] = io::Key::kp_7;
-            a[KEY_KP8] = io::Key::kp_8;
-            a[KEY_KP9] = io::Key::kp_9;
-            a[KEY_KPDOT] = io::Key::kp_decimal;
-            a[KEY_KPSLASH] = io::Key::kp_divide;
-            a[KEY_KPASTERISK] = io::Key::kp_multiply;
-            a[KEY_KPMINUS] = io::Key::kp_subtract;
-            a[KEY_KPPLUS] = io::Key::kp_add;
-            a[KEY_KPENTER] = io::Key::kp_enter;
-            a[KEY_KPEQUAL] = io::Key::kp_equal;
-            a[KEY_LEFTSHIFT] = io::Key::lshift;
-            a[KEY_LEFTCTRL] = io::Key::lcontrol;
-            a[KEY_LEFTALT] = io::Key::lalt;
-            a[KEY_LEFTMETA] = io::Key::lsuper;
-            a[KEY_RIGHTSHIFT] = io::Key::rshift;
-            a[KEY_RIGHTCTRL] = io::Key::rcontrol;
-            a[KEY_RIGHTALT] = io::Key::ralt;
-            a[KEY_RIGHTMETA] = io::Key::rsuper;
-            a[KEY_MENU] = io::Key::menu;
+            a[KEY_SPACE] = io::key::space;
+            a[KEY_APOSTROPHE] = io::key::apostroph;
+            a[KEY_COMMA] = io::key::comma;
+            a[KEY_MINUS] = io::key::minus;
+            a[KEY_DOT] = io::key::period;
+            a[KEY_SLASH] = io::key::slash;
+            a[KEY_0] = io::key::d0;
+            a[KEY_1] = io::key::d1;
+            a[KEY_2] = io::key::d2;
+            a[KEY_3] = io::key::d3;
+            a[KEY_4] = io::key::d4;
+            a[KEY_5] = io::key::d5;
+            a[KEY_6] = io::key::d6;
+            a[KEY_7] = io::key::d7;
+            a[KEY_8] = io::key::d8;
+            a[KEY_9] = io::key::d9;
+            a[KEY_SEMICOLON] = io::key::semicolon;
+            a[KEY_EQUAL] = io::key::equal;
+            a[KEY_A] = io::key::a;
+            a[KEY_B] = io::key::b;
+            a[KEY_C] = io::key::c;
+            a[KEY_D] = io::key::d;
+            a[KEY_E] = io::key::e;
+            a[KEY_F] = io::key::f;
+            a[KEY_G] = io::key::g;
+            a[KEY_H] = io::key::h;
+            a[KEY_I] = io::key::i;
+            a[KEY_J] = io::key::j;
+            a[KEY_K] = io::key::k;
+            a[KEY_L] = io::key::l;
+            a[KEY_M] = io::key::m;
+            a[KEY_N] = io::key::n;
+            a[KEY_O] = io::key::o;
+            a[KEY_P] = io::key::p;
+            a[KEY_Q] = io::key::q;
+            a[KEY_R] = io::key::r;
+            a[KEY_S] = io::key::s;
+            a[KEY_T] = io::key::t;
+            a[KEY_U] = io::key::u;
+            a[KEY_V] = io::key::v;
+            a[KEY_W] = io::key::w;
+            a[KEY_X] = io::key::x;
+            a[KEY_Y] = io::key::y;
+            a[KEY_Z] = io::key::z;
+            a[KEY_LEFTBRACE] = io::key::lbrace;
+            a[KEY_BACKSLASH] = io::key::backslash;
+            a[KEY_RIGHTBRACE] = io::key::rcontrol;
+            a[KEY_GRAVE] = io::key::grave_accent;
+            a[KEY_ESC] = io::key::escape;
+            a[KEY_ENTER] = io::key::enter;
+            a[KEY_TAB] = io::key::tab;
+            a[KEY_BACKSPACE] = io::key::backspace;
+            a[KEY_INSERT] = io::key::insert;
+            a[KEY_DELETE] = io::key::del;
+            a[KEY_RIGHT] = io::key::right;
+            a[KEY_LEFT] = io::key::left;
+            a[KEY_DOWN] = io::key::down;
+            a[KEY_UP] = io::key::up;
+            a[KEY_PAGEUP] = io::key::page_up;
+            a[KEY_PAGEDOWN] = io::key::page_down;
+            a[KEY_HOME] = io::key::home;
+            a[KEY_END] = io::key::end;
+            a[KEY_CAPSLOCK] = io::key::caps_lock;
+            a[KEY_SCROLLLOCK] = io::key::scroll_lock;
+            a[KEY_NUMLOCK] = io::key::num_lock;
+            a[KEY_PRINT] = io::key::print_screen;
+            a[KEY_PAUSE] = io::key::pause;
+            a[KEY_F1] = io::key::f1;
+            a[KEY_F2] = io::key::f2;
+            a[KEY_F3] = io::key::f3;
+            a[KEY_F4] = io::key::f4;
+            a[KEY_F5] = io::key::f5;
+            a[KEY_F6] = io::key::f6;
+            a[KEY_F7] = io::key::f7;
+            a[KEY_F8] = io::key::f8;
+            a[KEY_F9] = io::key::f9;
+            a[KEY_F10] = io::key::f10;
+            a[KEY_F11] = io::key::f11;
+            a[KEY_F12] = io::key::f12;
+            a[KEY_F13] = io::key::f13;
+            a[KEY_F14] = io::key::f14;
+            a[KEY_F15] = io::key::f15;
+            a[KEY_F16] = io::key::f16;
+            a[KEY_F17] = io::key::f17;
+            a[KEY_F18] = io::key::f18;
+            a[KEY_F19] = io::key::f19;
+            a[KEY_F20] = io::key::f20;
+            a[KEY_F21] = io::key::f21;
+            a[KEY_F22] = io::key::f22;
+            a[KEY_F23] = io::key::f23;
+            a[KEY_F24] = io::key::f24;
+            a[KEY_KP0] = io::key::kp_0;
+            a[KEY_KP1] = io::key::kp_1;
+            a[KEY_KP2] = io::key::kp_2;
+            a[KEY_KP3] = io::key::kp_3;
+            a[KEY_KP4] = io::key::kp_4;
+            a[KEY_KP5] = io::key::kp_5;
+            a[KEY_KP6] = io::key::kp_6;
+            a[KEY_KP7] = io::key::kp_7;
+            a[KEY_KP8] = io::key::kp_8;
+            a[KEY_KP9] = io::key::kp_9;
+            a[KEY_KPDOT] = io::key::kp_decimal;
+            a[KEY_KPSLASH] = io::key::kp_divide;
+            a[KEY_KPASTERISK] = io::key::kp_multiply;
+            a[KEY_KPMINUS] = io::key::kp_subtract;
+            a[KEY_KPPLUS] = io::key::kp_add;
+            a[KEY_KPENTER] = io::key::kp_enter;
+            a[KEY_KPEQUAL] = io::key::kp_equal;
+            a[KEY_LEFTSHIFT] = io::key::lshift;
+            a[KEY_LEFTCTRL] = io::key::lcontrol;
+            a[KEY_LEFTALT] = io::key::lalt;
+            a[KEY_LEFTMETA] = io::key::lsuper;
+            a[KEY_RIGHTSHIFT] = io::key::rshift;
+            a[KEY_RIGHTCTRL] = io::key::rcontrol;
+            a[KEY_RIGHTALT] = io::key::ralt;
+            a[KEY_RIGHTMETA] = io::key::rsuper;
+            a[KEY_MENU] = io::key::menu;
         }
     };
 
-    extern AWIN_EXPORT struct Context
+    extern AWIN_EXPORT struct context
     {
-        WaylandLoader wl;
+        wayland_loader wl;
 
         wl_display *display;
         wl_registry *registry;
@@ -322,16 +322,16 @@ namespace awin::platform::wayland
         i32 key_repeat_rate, key_repeat_delay;
         u32 serial;
         u32 pointer_enter_serial;
-        struct WaylandWindowData *pointer_focus, *keyboard_focus;
-        acul::vector<WaylandWindowData *> windows;
+        struct wayland_window_data *pointer_focus, *keyboard_focus;
+        acul::vector<wayland_window_data *> windows;
         const char *cursor_previous_name;
         const char *tag;
         wl_cursor_theme *cursor_theme;
         wl_cursor_theme *cursor_theme_hi_dpi;
         wl_surface *cursor_surface;
         int cursor_timer_fd;
-        acul::vector<Output> outputs;
-        acul::vector<Offer> offers;
+        acul::vector<output> outputs;
+        acul::vector<offer> offers;
         wl_data_offer *selection_offer;
         wl_data_source *selection_source;
 
@@ -349,7 +349,7 @@ namespace awin::platform::wayland
             xkb_mod_index_t super_index;
             xkb_mod_index_t caps_lock_index;
             xkb_mod_index_t num_lock_index;
-            io::KeyMode modifiers;
+            io::key_mode modifiers;
         } xkb;
 
         struct
@@ -358,13 +358,13 @@ namespace awin::platform::wayland
             wl_callback *callback;
             bool ready;
         } libdecor;
-        acul::lut_table<256, KeyTraits> keymap;
+        acul::lut_table<256, key_traits> keymap;
 #ifdef AWIN_TEST_BUILD
         bool is_surface_placeholder_enabled = false;
 #endif
     } *g_ctx;
 
-    struct WaylandCursor : Cursor::Platform
+    struct wayland_cursor : cursor::platform
     {
         wl_cursor *handle = nullptr;
         wl_buffer *buffer = nullptr;
@@ -375,15 +375,15 @@ namespace awin::platform::wayland
     void add_seat_listener(wl_seat *seat);
     void add_data_device_listener(wl_data_device *device);
 
-    void init_pcall_data(LinuxPlatformCaller &caller);
-    void init_wcall_data(LinuxWindowCaller &caller);
-    bool poll_monitors(acul::vector<Monitor> &result);
-    bool get_monitor_video_modes(const Monitor *monitor, acul::vector<VidMode> &result);
-    bool get_monitor_video_mode(const Monitor *monitor, VidMode &result);
-    void init_ccall_data(LinuxCursorCaller &caller);
+    void init_pcall_data(linux_platform_caller &caller);
+    void init_wcall_data(linux_window_caller &caller);
+    bool poll_monitors(acul::vector<monitor> &result);
+    bool get_monitor_video_modes(const monitor *monitor, acul::vector<vid_mode> &result);
+    bool get_monitor_video_mode(const monitor *monitor, vid_mode &result);
+    void init_ccall_data(linux_cursor_caller &caller);
 
-    Cursor::Platform *create_cursor(Cursor::Type);
-    void assign_cursor(Window *, Cursor::Platform *);
-    void destroy_cursor(Cursor::Platform *);
-    bool is_cursor_valid(const Cursor::Platform *);
+    cursor::platform *create_cursor(cursor::type);
+    void assign_cursor(window *, cursor::platform *);
+    void destroy_cursor(cursor::platform *);
+    bool is_cursor_valid(const cursor::platform *);
 } // namespace awin::platform::wayland

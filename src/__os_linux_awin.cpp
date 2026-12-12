@@ -9,29 +9,29 @@ namespace awin
 {
     namespace platform
     {
-        struct PlatformDataDispatcher
+        struct platform_data_dispatcher
         {
             int backend_type;
-            LinuxPlatformCaller pcall;
-            LinuxWindowCaller wcall;
-            LinuxCursorCaller ccall;
+            linux_platform_caller pcall;
+            linux_window_caller wcall;
+            linux_cursor_caller ccall;
         } pd;
 
-        bool poll_monitors(acul::vector<Monitor> &result)
+        bool poll_monitors(acul::vector<monitor> &result)
         {
             result.clear();
             if (!pd.pcall.poll_monitors) return false;
             return pd.pcall.poll_monitors(result);
         }
 
-        bool get_monitor_video_modes(const Monitor *monitor, acul::vector<VidMode> &result)
+        bool get_monitor_video_modes(const monitor *monitor, acul::vector<vid_mode> &result)
         {
             result.clear();
             if (!pd.pcall.get_monitor_video_modes) return false;
             return pd.pcall.get_monitor_video_modes(monitor, result);
         }
 
-        bool get_monitor_video_mode(const Monitor *monitor, VidMode &result)
+        bool get_monitor_video_mode(const monitor *monitor, vid_mode &result)
         {
             result = {};
             if (!pd.pcall.get_monitor_video_mode) return false;
@@ -63,8 +63,7 @@ namespace awin
         {
             pd.backend_type = AWIN_BACKEND_UNKNOWN;
             const char *xdg_session = getenv("XDG_SESSION_TYPE");
-            if (!xdg_session)
-                return false;
+            if (!xdg_session) return false;
             else if (strcmp(xdg_session, "wayland") == 0)
             {
                 platform::wayland::init_pcall_data(pd.pcall);
@@ -132,45 +131,40 @@ namespace awin
 
                     *timeout -= (get_time_value() - base) / (f64)get_time_frequency();
 
-                    if (result > 0)
-                        return true;
-                    else if (result == -1 && error != EINTR && error != EAGAIN)
-                        return false;
-                    else if (*timeout <= 0.0)
-                        return false;
+                    if (result > 0) return true;
+                    else if (result == -1 && error != EINTR && error != EAGAIN) return false;
+                    else if (*timeout <= 0.0) return false;
                 }
                 else
                 {
                     const int result = poll(fds, count, -1);
-                    if (result > 0)
-                        return true;
-                    else if (result == -1 && errno != EINTR && errno != EAGAIN)
-                        return false;
+                    if (result > 0) return true;
+                    else if (result == -1 && errno != EINTR && errno != EAGAIN) return false;
                 }
             }
         }
 
-        void sync_mods_by_key(io::Key key, io::KeyMode &mods)
+        void sync_mods_by_key(io::key key, io::key_mode &mods)
         {
             switch (key)
             {
-                case io::Key::lalt:
-                case io::Key::ralt:
-                    mods |= io::KeyModeBits::alt;
+                case io::key::lalt:
+                case io::key::ralt:
+                    mods |= io::key_mode::alt;
                     break;
-                case io::Key::lcontrol:
-                case io::Key::rcontrol:
-                    mods |= io::KeyModeBits::control;
-                    break;
-
-                case io::Key::lshift:
-                case io::Key::rshift:
-                    mods |= io::KeyModeBits::shift;
+                case io::key::lcontrol:
+                case io::key::rcontrol:
+                    mods |= io::key_mode::control;
                     break;
 
-                case io::Key::lsuper:
-                case io::Key::rsuper:
-                    mods |= io::KeyModeBits::super;
+                case io::key::lshift:
+                case io::key::rshift:
+                    mods |= io::key_mode::shift;
+                    break;
+
+                case io::key::lsuper:
+                case io::key::rsuper:
+                    mods |= io::key_mode::super;
                     break;
                 default:
                     break;
@@ -178,16 +172,16 @@ namespace awin
         }
     } // namespace platform
 
-    void Cursor::destroy()
+    void cursor::destroy()
     {
         if (!_pd) return;
-        platform::pd.ccall.destroy(_pd);
+        awin::platform::pd.ccall.destroy(_pd);
         _pd = nullptr;
     }
 
-    bool Cursor::valid() const { return _pd && platform::pd.ccall.valid(_pd); }
+    bool cursor::valid() const { return _pd && awin::platform::pd.ccall.valid(_pd); }
 
-    Window::Window(const acul::string &title, i32 width, i32 height, WindowFlags flags)
+    window::window(const acul::string &title, i32 width, i32 height, window_flags flags)
         : _data(platform::pd.pcall.alloc_window_data())
     {
         _data->owner = this;
@@ -196,69 +190,65 @@ namespace awin
         const bool created = platform::pd.wcall.create_window(_data, title, width, height, flags);
         platform::g_env->has_active_window_hints = false;
         platform::g_env->active_window_background_hint = {};
-        if (!created)
-            throw acul::runtime_error("Failed to create Window");
+        if (!created) throw acul::runtime_error("failed to create window");
     }
 
-    void Window::destroy()
+    void window::destroy()
     {
         if (!_data) return;
         platform::pd.wcall.destroy(_data);
         _data = nullptr;
     }
 
-    void Window::show_window()
+    void window::show_window()
     {
         if (!hidden()) return;
-        _data->flags &= ~WindowFlagBits::hidden;
+        _data->flags &= ~window_flags::hidden;
         platform::pd.wcall.show_window(_data);
     }
 
-    void Window::hide_window()
+    void window::hide_window()
     {
         if (hidden()) return;
         platform::pd.wcall.hide_window(_data);
-        _data->flags |= WindowFlagBits::hidden;
+        _data->flags |= window_flags::hidden;
     }
 
-    acul::string Window::title() const { return platform::pd.wcall.get_window_title(_data); }
+    acul::string window::title() const { return platform::pd.wcall.get_window_title(_data); }
 
-    void Window::title(const acul::string &title) { platform::pd.wcall.set_window_title(_data, title); }
+    void window::title(const acul::string &title) { platform::pd.wcall.set_window_title(_data, title); }
 
-    void Window::enable_fullscreen()
+    void window::enable_fullscreen()
     {
-        _data->flags |= WindowFlagBits::fullscreen;
+        _data->flags |= window_flags::fullscreen;
         platform::pd.wcall.enable_fullscreen(_data);
     }
 
-    void Window::disable_fullscreen()
+    void window::disable_fullscreen()
     {
-        _data->flags &= ~WindowFlagBits::fullscreen;
+        _data->flags &= ~window_flags::fullscreen;
         platform::pd.wcall.disable_fullscreen(_data);
     }
 
-    acul::ipoint32 Window::cursor_position() const { return platform::pd.wcall.get_cursor_position(_data); }
+    acul::ipoint32 window::cursor_position() const { return platform::pd.wcall.get_cursor_position(_data); }
 
-    void Window::cursor_position(acul::ipoint32 position)
-    {
-        platform::pd.wcall.set_cursor_position(_data, position);
-    }
+    void window::cursor_position(acul::ipoint32 position) { platform::pd.wcall.set_cursor_position(_data, position); }
 
-    void Window::hide_cursor() { platform::pd.wcall.hide_cursor(_data); }
+    void window::hide_cursor() { platform::pd.wcall.hide_cursor(_data); }
 
-    void Window::show_cursor() { platform::pd.wcall.show_cursor(this, _data); }
+    void window::show_cursor() { platform::pd.wcall.show_cursor(this, _data); }
 
-    acul::ipoint32 Window::position() const { return platform::pd.wcall.get_window_position(_data); }
+    acul::ipoint32 window::position() const { return platform::pd.wcall.get_window_position(_data); }
 
-    void Window::position(acul::ipoint32 position) { platform::pd.wcall.set_window_position(_data, position); }
+    void window::position(acul::ipoint32 position) { platform::pd.wcall.set_window_position(_data, position); }
 
-    void Window::center_window() { platform::pd.wcall.center_window(_data); }
+    void window::center_window() { platform::pd.wcall.center_window(_data); }
 
-    void Window::update_resize_limit() { platform::pd.wcall.update_resize_limit(_data); }
+    void window::update_resize_limit() { platform::pd.wcall.update_resize_limit(_data); }
 
-    void Window::minimize() { platform::pd.wcall.minimize_window(_data); }
+    void window::minimize() { platform::pd.wcall.minimize_window(_data); }
 
-    void Window::maximize() { platform::pd.wcall.maximize_window(_data); }
+    void window::maximize() { platform::pd.wcall.maximize_window(_data); }
 
     void poll_events() { platform::pd.pcall.poll_events(); }
 
@@ -270,29 +260,29 @@ namespace awin
 
     void push_empty_event() { platform::pd.pcall.push_empty_event(); }
 
-    f32 get_dpi(const Window &window) { return platform::pd.pcall.get_dpi(get_window_data(window)); }
+    f32 get_dpi(const window &window) { return platform::pd.pcall.get_dpi(get_window_data(window)); }
 
-    acul::ipoint32 get_window_size(const Window &window) { return platform::pd.pcall.get_window_size(window); }
+    acul::ipoint32 get_window_size(const window &window) { return platform::pd.pcall.get_window_size(window); }
 
-    acul::ipoint32 get_window_size_origin(const Window &window) { return get_window_size(window); }
+    acul::ipoint32 get_window_size_origin(const window &window) { return get_window_size(window); }
 
-    acul::string get_clipboard_string(const Window &window) { return platform::pd.pcall.get_clipboard_string(); }
+    acul::string get_clipboard_string(const window &window) { return platform::pd.pcall.get_clipboard_string(); }
 
-    void set_clipboard_string(const Window &window, const acul::string &text)
+    void set_clipboard_string(const window &window, const acul::string &text)
     {
         platform::pd.pcall.set_clipboard_string(text);
     }
 
-    void set_window_icon(Window &window, const acul::vector<Image> &images)
+    void set_window_icon(window &window, const acul::vector<image> &images)
     {
         platform::pd.wcall.set_window_icon(get_window_data(window), images);
     }
 
     int native_access::get_backend_type() { return platform::pd.backend_type; }
 
-    WindowFlags get_window_flags(const Window &window) { return get_window_data(window)->flags; }
+    window_flags get_window_flags(const window &window) { return get_window_data(window)->flags; }
 
-    Cursor Cursor::create(Type type) { return {platform::pd.ccall.create(type)}; }
+    cursor cursor::create(cursor::type type) { return {awin::platform::pd.ccall.create(type)}; }
 
-    void Cursor::assign(Window *window) { platform::pd.ccall.assign(window, _pd); }
+    void cursor::assign(window *window) { awin::platform::pd.ccall.assign(window, _pd); }
 } // namespace awin

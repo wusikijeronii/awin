@@ -16,10 +16,10 @@ namespace awin::platform::wayland
         return true;
     }
 
-    bool load_wayland_client(ILoader *loader)
+    bool load_wayland_client(loader_base *loader)
     {
         if (!load_library(loader->handle, "libwayland-client.so.0")) return false;
-        auto &handle = *(ClientLoader *)loader;
+        auto &handle = *(client_loader *)loader;
         LOAD_FUNCTION(wl_display_connect, handle);
         LOAD_FUNCTION(wl_display_flush, handle);
         LOAD_FUNCTION(wl_display_cancel_read, handle);
@@ -43,9 +43,9 @@ namespace awin::platform::wayland
         return true;
     }
 
-    bool valid_wayland_client(ILoader *loader)
+    bool valid_wayland_client(loader_base *loader)
     {
-        auto &wc = *(ClientLoader *)loader;
+        auto &wc = *(client_loader *)loader;
         return wc.wl_display_flush && wc.wl_display_cancel_read && wc.wl_display_dispatch_pending &&
                wc.wl_display_read_events && wc.wl_display_disconnect && wc.wl_display_roundtrip &&
                wc.wl_display_get_fd && wc.wl_display_prepare_read && wc.wl_proxy_marshal && wc.wl_proxy_add_listener &&
@@ -53,12 +53,12 @@ namespace awin::platform::wayland
                wc.wl_proxy_get_user_data && wc.wl_proxy_set_user_data && wc.wl_proxy_get_tag && wc.wl_proxy_set_tag;
     }
 
-    ClientLoader::ClientLoader() : ILoader(load_wayland_client, valid_wayland_client) {}
+    client_loader::client_loader() : loader_base(load_wayland_client, valid_wayland_client) {}
 
-    bool load_xkb_common(ILoader *loader)
+    bool load_xkb_common(loader_base *loader)
     {
         if (!load_library(loader->handle, "libxkbcommon.so.0")) return false;
-        auto &handle = *(XKBLoader *)loader;
+        auto &handle = *(xkb_loader *)loader;
         LOAD_FUNCTION(xkb_context_new, handle);
         LOAD_FUNCTION(xkb_context_unref, handle);
         LOAD_FUNCTION(xkb_keymap_new_from_string, handle);
@@ -84,9 +84,9 @@ namespace awin::platform::wayland
         return true;
     }
 
-    bool valid_xkb_common(ILoader *loader)
+    bool valid_xkb_common(loader_base *loader)
     {
-        auto &xkb = *(XKBLoader *)loader;
+        auto &xkb = *(xkb_loader *)loader;
         return xkb.xkb_context_new && xkb.xkb_context_unref && xkb.xkb_keymap_new_from_string && xkb.xkb_keymap_unref &&
                xkb.xkb_keymap_mod_get_index && xkb.xkb_keymap_key_repeats && xkb.xkb_keymap_key_get_syms_by_level &&
                xkb.xkb_state_new && xkb.xkb_state_unref && xkb.xkb_state_key_get_syms && xkb.xkb_state_update_mask &&
@@ -96,12 +96,12 @@ namespace awin::platform::wayland
                xkb.xkb_compose_state_get_one_sym;
     }
 
-    XKBLoader::XKBLoader() : ILoader(load_xkb_common, valid_xkb_common) {}
+    xkb_loader::xkb_loader() : loader_base(load_xkb_common, valid_xkb_common) {}
 
-    bool load_wayland_cursor(ILoader *loader)
+    bool load_wayland_cursor(loader_base *loader)
     {
         if (!load_library(loader->handle, "libwayland-cursor.so.0")) return false;
-        auto &handle = *(WaylandCursorLoader *)loader;
+        auto &handle = *(wayland_cursor_loader *)loader;
         LOAD_FUNCTION(wl_cursor_theme_load, handle);
         LOAD_FUNCTION(wl_cursor_theme_destroy, handle);
         LOAD_FUNCTION(wl_cursor_theme_get_cursor, handle);
@@ -109,19 +109,19 @@ namespace awin::platform::wayland
         return true;
     }
 
-    bool valid_wayland_cursor(ILoader *loader)
+    bool valid_wayland_cursor(loader_base *loader)
     {
-        auto &wc = *(WaylandCursorLoader *)loader;
+        auto &wc = *(wayland_cursor_loader *)loader;
         return wc.wl_cursor_theme_load && wc.wl_cursor_theme_destroy && wc.wl_cursor_theme_get_cursor &&
                wc.wl_cursor_image_get_buffer;
     }
 
-    WaylandCursorLoader::WaylandCursorLoader() : ILoader(load_wayland_cursor, valid_wayland_cursor) {}
+    wayland_cursor_loader::wayland_cursor_loader() : loader_base(load_wayland_cursor, valid_wayland_cursor) {}
 
-    bool load_libdecor(ILoader *loader)
+    bool load_libdecor(loader_base *loader)
     {
         if (!load_library(loader->handle, "libdecor-0.so.0")) return false;
-        auto &handle = *(LibdecorLoader *)loader;
+        auto &handle = *(libdecor_loader *)loader;
         LOAD_FUNCTION(libdecor_new, handle);
         LOAD_FUNCTION(libdecor_unref, handle);
         LOAD_FUNCTION(libdecor_get_fd, handle);
@@ -150,9 +150,9 @@ namespace awin::platform::wayland
         return true;
     }
 
-    bool valid_libdecor(ILoader *loader)
+    bool valid_libdecor(loader_base *loader)
     {
-        auto &ld = *(LibdecorLoader *)loader;
+        auto &ld = *(libdecor_loader *)loader;
         return ld.libdecor_new && ld.libdecor_unref && ld.libdecor_get_fd && ld.libdecor_dispatch &&
                ld.libdecor_decorate && ld.libdecor_frame_unref && ld.libdecor_frame_set_app_id &&
                ld.libdecor_frame_set_title && ld.libdecor_frame_set_minimized && ld.libdecor_frame_set_fullscreen &&
@@ -165,5 +165,5 @@ namespace awin::platform::wayland
                ld.libdecor_state_new && ld.libdecor_state_free;
     }
 
-    LibdecorLoader::LibdecorLoader() : ILoader(load_libdecor, valid_libdecor) {}
+    libdecor_loader::libdecor_loader() : loader_base(load_libdecor, valid_libdecor) {}
 } // namespace awin::platform::wayland

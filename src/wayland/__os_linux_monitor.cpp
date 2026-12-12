@@ -20,7 +20,7 @@ namespace awin::platform::wayland
             return true;
         }
 
-        static Output *find_output(const Monitor *monitor)
+        static output *find_output(const monitor *monitor)
         {
             if (!monitor || !g_ctx) return nullptr;
             u32 output_id = 0;
@@ -30,7 +30,7 @@ namespace awin::platform::wayland
             return nullptr;
         }
 
-        static bool fill_current_mode(const Output &output, VidMode &mode)
+        static bool fill_current_mode(const output &output, vid_mode &mode)
         {
             mode = {};
             if (output.dimensions.x <= 0 || output.dimensions.y <= 0) return false;
@@ -42,7 +42,7 @@ namespace awin::platform::wayland
         }
     } // namespace
 
-    bool poll_monitors(acul::vector<Monitor> &result)
+    bool poll_monitors(acul::vector<monitor> &result)
     {
         result.clear();
         g_env->primary_monitor = nullptr;
@@ -51,10 +51,10 @@ namespace awin::platform::wayland
         result.reserve(g_ctx->outputs.size());
         for (const auto &output : g_ctx->outputs)
         {
-            Monitor monitor{};
-            monitor.name =
-                output.name.empty() ? acul::format("Wayland Output %u", static_cast<unsigned>(output.name_id))
-                                    : output.name;
+            monitor monitor{};
+            monitor.name = output.name.empty()
+                               ? acul::format("wayland output %u", static_cast<unsigned>(output.name_id))
+                               : output.name;
             monitor.system_name = acul::format("wl_output:%u", static_cast<unsigned>(output.name_id));
             monitor.position = output.pos;
             monitor.work_position = output.pos;
@@ -69,7 +69,7 @@ namespace awin::platform::wayland
         return !result.empty();
     }
 
-    bool get_monitor_video_mode(const Monitor *monitor, VidMode &result)
+    bool get_monitor_video_mode(const monitor *monitor, vid_mode &result)
     {
         result = {};
         auto *output = find_output(monitor);
@@ -77,10 +77,10 @@ namespace awin::platform::wayland
         return fill_current_mode(*output, result);
     }
 
-    bool get_monitor_video_modes(const Monitor *monitor, acul::vector<VidMode> &result)
+    bool get_monitor_video_modes(const monitor *monitor, acul::vector<vid_mode> &result)
     {
         result.clear();
-        VidMode current{};
+        vid_mode current{};
         if (!get_monitor_video_mode(monitor, current)) return false;
         result.push_back(current);
         return true;

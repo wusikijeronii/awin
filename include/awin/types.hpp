@@ -293,6 +293,6 @@ namespace awin
         const monitor *active_monitor = nullptr;
         acul::ipoint32 resize_limit{0, 0};
         io::key_press_state keys[io::key::last + 1];
-        cursor *cursor{NULL};
+        class cursor *cursor{NULL};
     };
 } // namespace awin

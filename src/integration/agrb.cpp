@@ -41,7 +41,7 @@ namespace awin::integration
 #ifndef _WIN32
     #ifdef VK_USE_PLATFORM_XCB_KHR
     static vk::Result create_xcb_surface(vk::Instance &instance, vk::SurfaceKHR &surface,
-                                         vk::DispatchLoaderDynamic &loader, Window &window)
+                                         vk::DispatchLoaderDynamic &loader, window &window)
     {
         xcb_connection_t *connection = platform::x11::g_ctx->xlib.xcb.XGetXCBConnection(platform::x11::g_ctx->display);
         if (!connection)
@@ -57,7 +57,7 @@ namespace awin::integration
     #endif
     #ifdef VK_USE_PLATFORM_XLIB_KHR
     static vk::Result create_xlib_surface(vk::Instance &instance, vk::SurfaceKHR &surface,
-                                          vk::DispatchLoaderDynamic &loader, Window &window)
+                                          vk::DispatchLoaderDynamic &loader, window &window)
     {
         vk::XlibSurfaceCreateInfoKHR info;
         info.setDpy(platform::x11::g_ctx->display).setWindow(native_access::get_x11_window_handle(window));

@@ -68,7 +68,7 @@ namespace awin::platform
 
         bool append_monitor(DISPLAY_DEVICEW &adapter, DISPLAY_DEVICEW *display, acul::vector<monitor> &result)
         {
-            awin::monitor monitor{};
+            struct monitor monitor{};
             acul::u16string w_name{(const c16 *)(display ? display->DeviceString : adapter.DeviceString)};
             monitor.name = acul::utf16_to_utf8(w_name);
             monitor.system_name = acul::utf16_to_utf8((const c16 *)(adapter.DeviceName));

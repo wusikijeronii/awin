@@ -32,10 +32,10 @@ namespace awin
         // displays a popup window with a message, title, and configurable style and buttons.
         AWIN_EXPORT buttons message_box(const char *message, const char *title, style style = style::info,
                                         acul::initializer_list<popup::buttons> buttons = {buttons::ok},
-                                        awin::window *parent = nullptr);
+                                        class window *parent = nullptr);
 
         // displays a popup with "yes" and "no" options, returning true if "yes" is selected.
-        inline bool confirm_message_box(const char *message, const char *title, awin::window *parent = nullptr)
+        inline bool confirm_message_box(const char *message, const char *title, class window *parent = nullptr)
         {
             return message_box(message, title, style::question, {buttons::yes, buttons::no}, parent) == buttons::yes;
         }
