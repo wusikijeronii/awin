@@ -1,5 +1,6 @@
 #pragma once
 
+#include <acul/hash/hashmap.hpp>
 #include <acul/string/string.hpp>
 #include <awin/awin.hpp>
 #include <awin/types.hpp>
@@ -8,9 +9,17 @@ namespace awin
 {
     namespace platform
     {
+        inline void release_pressed_keys(window_data *window)
+        {
+            for (int i = 0; i <= io::key::last; ++i)
+                if (window->keys[i] != io::key_press_state::release)
+                    input_key(window, static_cast<io::key>(i), io::key_press_state::release, io::key_mode::none);
+        }
+
         // A structure that contains event-related data and listeners for window events
         struct event_registry
         {
+            acul::events::event_group *drop;
             acul::events::event_group *focus;
             acul::events::event_group *char_input;
             acul::events::event_group *key_input;
@@ -26,6 +35,41 @@ namespace awin
             acul::events::event_group *dpi_changed;
             acul::events::event_group *monitor_change;
         };
+
+        namespace transfer
+        {
+#ifdef _WIN32
+            struct context
+            {
+                struct format
+                {
+                    mime_type type;
+                    u32 native;
+                    acul::vector<u32> aliases;
+                };
+                acul::hashmap<u32, format> formats;
+                acul::hashmap<u32, mime_type> native_types;
+            };
+#else
+            struct format
+            {
+                mime_type type;
+                acul::string name;
+            };
+            struct payload
+            {
+                mime_type type;
+                acul::string bytes;
+            };
+
+            struct context
+            {
+                acul::hashmap<u32, format> registry;
+                acul::hashmap<acul::string, mime_type> by_name;
+                acul::vector<payload> published;
+            };
+#endif
+        } // namespace transfer
 
         extern AWIN_EXPORT struct window_environment
         {
@@ -50,7 +94,16 @@ namespace awin
             acul::vector<monitor> monitors;
             const monitor *primary_monitor = nullptr;
             event_registry events;
+            transfer::context transfer;
         } *g_env;
+
+        inline mime_type input_drop(window *owner, drag_phase phase, acul::ipoint32 pos,
+                                    acul::span<const mime_type> offer, data_payload payload = {})
+        {
+            drop_event event(owner, phase, pos, offer, payload);
+            acul::events::dispatch_event_group(g_env->events.drop, event);
+            return event.accepted_type();
+        }
 
         AWIN_EXPORT bool consume_next_window_hints(color_hint &out_background);
     } // namespace platform

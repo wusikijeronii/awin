@@ -165,7 +165,7 @@ namespace awin::platform::wayland
         {
             if (!g_ctx->data_device_manager)
                 g_ctx->data_device_manager =
-                    (wl_data_device_manager *)wl_registry_bind(registry, name, &wl_data_device_manager_interface, 1);
+                    (wl_data_device_manager *)wl_registry_bind(registry, name, &wl_data_device_manager_interface, acul::min(3U, version));
         }
         else if (strcmp(interface, "xdg_wm_base") == 0)
         {
@@ -369,7 +369,7 @@ namespace awin::platform::wayland
         if (g_ctx->cursor_theme_hi_dpi) wl_cursor_theme_destroy(g_ctx->cursor_theme_hi_dpi);
         if (g_ctx->wl.cursor.handle) g_ctx->wl.cursor.unload();
 
-        for (auto &offer : g_ctx->offers) wl_data_offer_destroy(offer.offer);
+        release_offers();
 
         if (g_ctx->cursor_surface) wl_surface_destroy(g_ctx->cursor_surface);
         if (g_ctx->subcompositor) wl_subcompositor_destroy(g_ctx->subcompositor);
@@ -378,7 +378,6 @@ namespace awin::platform::wayland
         if (g_ctx->viewporter) wp_viewporter_destroy(g_ctx->viewporter);
         if (g_ctx->decoration_manager) zxdg_decoration_manager_v1_destroy(g_ctx->decoration_manager);
         if (g_ctx->wm_base) xdg_wm_base_destroy(g_ctx->wm_base);
-        if (g_ctx->selection_offer) wl_data_offer_destroy(g_ctx->selection_offer);
         if (g_ctx->selection_source) wl_data_source_destroy(g_ctx->selection_source);
         if (g_ctx->data_device) wl_data_device_destroy(g_ctx->data_device);
         if (g_ctx->data_device_manager) wl_data_device_manager_destroy(g_ctx->data_device_manager);
@@ -418,8 +417,7 @@ namespace awin::platform::wayland
         caller.push_empty_event = push_empty_event;
         caller.get_dpi = get_dpi;
         caller.get_window_size = get_window_size;
-        caller.get_clipboard_string = get_clipboard_string;
-        caller.set_clipboard_string = set_clipboard_string;
+        caller.publish_clipboard = publish_clipboard;
     }
 
     void init_wcall_data(linux_window_caller &caller)

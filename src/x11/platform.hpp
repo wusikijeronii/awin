@@ -6,6 +6,7 @@
 #include <acul/string/string.hpp>
 #include "../env.hpp"
 #include "../linux_pd.hpp"
+#include "../linux_transfer.hpp"
 #include "keys.hpp"
 #include "loaders.hpp"
 
@@ -240,6 +241,10 @@ namespace awin::platform::x11
 
     extern AWIN_EXPORT struct context
     {
+        transfer::drag xdnd;
+        acul::vector<Atom> xdnd_types;
+        ::Window source_window = 0;
+
         xlib_data xlib;
         Display *display;
         int screen;

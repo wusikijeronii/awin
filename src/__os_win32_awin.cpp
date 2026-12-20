@@ -1,7 +1,12 @@
+#include <acul/hash/hashmap.hpp>
+#include <acul/hash/hashset.hpp>
 #include <acul/string/string.hpp>
 #include <awin/awin.hpp>
+#include <awin/mime_types.hpp>
 #include <awin/native_access.hpp>
 #include <dbt.h>
+#include <ole2.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <windef.h>
 #include <windowsx.h>
@@ -52,8 +57,7 @@ namespace awin
             const bool decorated = flags & window_flags::decorated;
             const bool undecorated_resizable = !decorated && (flags & window_flags::resizable);
             if ((flags & window_flags::fullscreen) || (!decorated && !undecorated_resizable)) style |= WS_POPUP;
-            if (decorated || (flags & (window_flags::minimize_box | window_flags::maximize_box)))
-                style |= WS_SYSMENU;
+            if (decorated || (flags & (window_flags::minimize_box | window_flags::maximize_box))) style |= WS_SYSMENU;
             if (flags & window_flags::minimize_box) style |= WS_MINIMIZEBOX;
             if (flags & window_flags::maximize_box) style |= WS_MAXIMIZEBOX;
             if (flags & window_flags::resizable) style |= WS_THICKFRAME;
@@ -63,8 +67,8 @@ namespace awin
 
         static bool is_borderless_resizable(const win32_window_data *window)
         {
-            return window && !(window->flags & window_flags::decorated) &&
-                   (window->flags & window_flags::resizable) && !(window->flags & window_flags::fullscreen);
+            return window && !(window->flags & window_flags::decorated) && (window->flags & window_flags::resizable) &&
+                   !(window->flags & window_flags::fullscreen);
         }
 
         static acul::ipoint32 get_resize_frame(HWND hwnd)
@@ -162,8 +166,8 @@ namespace awin
         static void update_window_monitor_if_needed(win32_window_data *window)
         {
             if (!window) return;
-            if (window->active_monitor && (IsZoomed(window->hwnd) || (window->flags & (window_flags::maximized |
-                                                                                       window_flags::fullscreen))))
+            if (window->active_monitor &&
+                (IsZoomed(window->hwnd) || (window->flags & (window_flags::maximized | window_flags::fullscreen))))
                 return;
 
             HMONITOR hmonitor = MonitorFromWindow(window->hwnd, MONITOR_DEFAULTTONEAREST);
@@ -202,8 +206,9 @@ namespace awin
         {
             if (!wd) return;
             set_window_state_flag(wd->state_flags, window_state_flags::focused, false);
-            set_window_state_flag(wd->state_flags, window_state_flags::accepts_surface_update, false);
             acul::events::dispatch_event_group<focus_event>(g_env->events.focus, wd->owner, false);
+            wd->high_surrogate = 0;
+            release_pressed_keys(wd);
             if (!wd->raw_input) return;
             const RAWINPUTDEVICE rid = {0x01, 0x02, RIDEV_REMOVE, NULL};
             if (!RegisterRawInputDevices(&rid, 1, sizeof(rid)))
@@ -336,8 +341,8 @@ namespace awin
                         }
                     }
 
-                    acul::events::dispatch_event_group<mouse_click_event>(events.mouse_click, window->owner,
-                                                                                button, action);
+                    acul::events::dispatch_event_group<mouse_click_event>(events.mouse_click, window->owner, button,
+                                                                          action);
                     break;
                 }
                 case WM_WINDOWPOSCHANGED:
@@ -351,7 +356,6 @@ namespace awin
                 case WM_SETFOCUS:
                 {
                     set_window_state_flag(window->state_flags, window_state_flags::focused, true);
-                    set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update, true);
                     acul::events::dispatch_event_group<focus_event>(events.focus, window->owner, true);
                     const RAWINPUTDEVICE rid = {0x01, 0x02, RIDEV_INPUTSINK, hwnd};
                     if (!RegisterRawInputDevices(&rid, 1, sizeof(rid)))
@@ -562,8 +566,7 @@ namespace awin
                     if (window)
                     {
                         window->resize_flags |= resize_flags::repeat | resize_flags::repeat_begin;
-                        set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update,
-                                              false);
+                        set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update, false);
                     }
                     break;
                 case WM_EXITSIZEMOVE:
@@ -574,8 +577,7 @@ namespace awin
                             resize_flags::repeat | resize_flags::repeat_end);
                         window->resize_flags = resize_flags::none;
                         set_window_state_flag(window->state_flags, window_state_flags::active_resizing, false);
-                        set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update,
-                                              window->state_flags & window_state_flags::focused);
+                        set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update, true);
                     }
                     break;
                 case WM_MOVE:
@@ -672,7 +674,7 @@ namespace awin
             AWIN_LOG_INFO("destroying platform");
             if (ctx.com_initialized)
             {
-                CoUninitialize();
+                OleUninitialize();
                 ctx.com_initialized = false;
             }
             if (ctx.instance)
@@ -714,13 +716,16 @@ namespace awin
                 ctx.win32_class.hIcon = LoadIcon(NULL, IDI_APPLICATION);
             }
             if (!RegisterClassExW(&ctx.win32_class)) return false;
-            HRESULT hr = CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+            HRESULT hr = OleInitialize(nullptr);
             if (FAILED(hr)) return false;
             ctx.com_initialized = true;
+            init_mime_registry();
             if (!poll_monitors(g_env->monitors)) AWIN_LOG_WARN("failed to poll monitors during init");
             return true;
         }
     } // namespace platform
+
+    static void register_drop_target(HWND hwnd);
 
     window::window(const acul::string &title, i32 width, i32 height, window_flags flags)
         : _data(acul::alloc<platform::win32_window_data>())
@@ -749,6 +754,7 @@ namespace awin
                                    window_dimensions.y, nullptr, nullptr, platform::ctx.instance, (LPVOID)wd);
 
         if (!wd->hwnd) throw acul::runtime_error("Failed to create window");
+        register_drop_target(wd->hwnd);
         if (!(flags & window_flags::hidden))
         {
             if (flags & window_flags::minimized) ShowWindow(wd->hwnd, SW_MINIMIZE);
@@ -774,6 +780,7 @@ namespace awin
             RemovePropW(wd->hwnd, L"AWIN");
             AWIN_LOG_INFO("destroying window descriptor");
             HWND hwnd = wd->hwnd;
+            RevokeDragDrop(hwnd);
             DestroyWindow(hwnd);
             wd->hwnd = nullptr;
         }
@@ -978,88 +985,338 @@ namespace awin
         return get_window_size(window);
     }
 
-    acul::string get_clipboard_string(const window &window)
+    namespace
     {
-        HANDLE object;
-        int tries = 0;
-
-        // NOTE: Retry clipboard opening a few times as some other application may have it
-        //       open and also the windows Clipboard History reads it after each update
-        HWND hwnd = native_access::get_hwnd(window);
-        while (!OpenClipboard(hwnd))
+        bool bind_format(mime_type type, UINT id)
         {
-            Sleep(1);
-            tries++;
-
-            if (tries == 3)
+            if (!id) return false;
+            auto &ctx = platform::g_env->transfer;
+            auto existing = ctx.native_types.find(id);
+            if (existing != ctx.native_types.end()) return existing->second == type;
+            auto it = ctx.formats.find(mime_id(type));
+            if (it == ctx.formats.end()) ctx.formats[mime_id(type)] = {type, id, {}};
+            else
             {
-                AWIN_LOG_ERROR("failed to open clipboard");
-                return "";
+                if (it->second.type != type) return false;
+                it->second.aliases.push_back(id);
             }
+            ctx.native_types[id] = type;
+            return true;
         }
 
-        object = GetClipboardData(CF_UNICODETEXT);
-        if (!object)
+        const platform::transfer::context::format *find_format(mime_type type)
         {
-            AWIN_LOG_ERROR("failed to get clipboard data");
-            CloseClipboard();
-            return "";
+            const auto &formats = platform::g_env->transfer.formats;
+            auto it = formats.find(mime_id(type));
+            return it != formats.end() && it->second.type == type ? &it->second : nullptr;
         }
 
-        c16 *buffer = (c16 *)GlobalLock(object);
-        if (!buffer)
+        UINT native_format(mime_type type)
         {
-            AWIN_LOG_ERROR("failed to lock clipboard data. Error code: %lu", GetLastError());
-            CloseClipboard();
-            return "";
+            const auto *format = find_format(type);
+            return format ? format->native : 0;
         }
-        platform::g_env->clipboard_data = acul::utf16_to_utf8(buffer);
-        GlobalUnlock(object);
-        CloseClipboard();
-        return platform::g_env->clipboard_data;
+
+        mime_type resolve_format(UINT id)
+        {
+            const auto &native_types = platform::g_env->transfer.native_types;
+            auto it = native_types.find(id);
+            return it != native_types.end() ? it->second : mime_types::binary;
+        }
+
+        struct clipboard_lock
+        {
+            bool opened = false;
+            explicit clipboard_lock(const window &w)
+            {
+                for (int i = 0; i < 5 && !opened; ++i)
+                {
+                    if (i) Sleep(1);
+                    opened = OpenClipboard(native_access::get_hwnd(w));
+                }
+            }
+            ~clipboard_lock()
+            {
+                if (opened) CloseClipboard();
+            }
+        };
+
+        bool decode(HGLOBAL h, mime_type type, acul::string &out)
+        {
+            if (!h) return false;
+            out.clear();
+            if (type == mime_types::files)
+            {
+                const auto count = DragQueryFileW((HDROP)h, UINT_MAX, nullptr, 0);
+                for (UINT i = 0; i < count; ++i)
+                {
+                    auto n = DragQueryFileW((HDROP)h, i, nullptr, 0);
+                    if (!n || n == UINT_MAX) return false;
+                    acul::vector<wchar_t> path(n + 1);
+                    if (DragQueryFileW((HDROP)h, i, path.data(), n + 1) != n) return false;
+                    out += acul::utf16_to_utf8(reinterpret_cast<const char16_t *>(path.data()));
+                    out.push_back(0);
+                }
+                return count != 0;
+            }
+            auto n = GlobalSize(h);
+            auto *ptr = static_cast<const char *>(GlobalLock(h));
+            if (!ptr) return false;
+            struct unlock
+            {
+                HGLOBAL h;
+                ~unlock() { GlobalUnlock(h); }
+            } guard{h};
+            if (type == mime_types::plain_text)
+            {
+                auto *w = reinterpret_cast<const wchar_t *>(ptr);
+                if (!wmemchr(w, 0, n / sizeof(wchar_t))) return false;
+                out = acul::utf16_to_utf8(reinterpret_cast<const char16_t *>(w));
+            }
+            else out = acul::string(ptr, n);
+            return true;
+        }
+
+        HGLOBAL encode(data_payload item)
+        {
+            const auto type = item.type;
+            const auto bytes = item.bytes;
+            const bool wide = type == mime_types::plain_text || type == mime_types::files;
+            if (bytes.empty() || bytes.size() > INT_MAX) return nullptr;
+            int n =
+                wide ? MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), int(bytes.size()), nullptr, 0)
+                     : 0;
+            if (wide && !n) return nullptr;
+            if (type == mime_types::files && bytes.back() != 0) return nullptr;
+            size_t offset = type == mime_types::files ? sizeof(DROPFILES) : 0;
+            size_t size = wide ? offset + (size_t(n) + 1) * sizeof(wchar_t) : bytes.size();
+            auto h = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, size);
+            auto *p = static_cast<char *>(GlobalLock(h));
+            if (!p)
+            {
+                GlobalFree(h);
+                return nullptr;
+            }
+            if (type == mime_types::files)
+            {
+                auto *header = reinterpret_cast<DROPFILES *>(p);
+                header->pFiles = offset;
+                header->fWide = TRUE;
+            }
+            if (wide)
+                MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), int(bytes.size()),
+                                    reinterpret_cast<wchar_t *>(p + offset), n);
+            else memcpy(p, bytes.data(), size);
+            GlobalUnlock(h);
+            return h;
+        }
+    } // namespace
+
+    bool register_mime_type(mime_type type, const char *name)
+    {
+        if (!name || !*name || !mime_id(type)) return false;
+        return bind_format(type, RegisterClipboardFormatA(name));
     }
 
-    void set_clipboard_string(const window &window, const acul::string &text)
+    void init_mime_registry()
     {
-        if (text.empty()) return;
-        int tries = 0;
-        int character_count = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, NULL, 0);
-        HANDLE object = GlobalAlloc(GMEM_MOVEABLE, character_count * sizeof(WCHAR));
-        if (!object)
-        {
-            AWIN_LOG_ERROR("failed to allocate global handle for clipboard. Error code: %lu", GetLastError());
-            return;
-        }
+        if (native_format(mime_types::plain_text)) return;
+        bind_format(mime_types::plain_text, CF_UNICODETEXT);
+        bind_format(mime_types::files, CF_HDROP);
+        bind_format(mime_types::dib, CF_DIB);
+        register_mime_type(mime_types::binary, "application/octet-stream");
+        register_mime_type(mime_types::png, "PNG");
+        register_mime_type(mime_types::png, "image/png");
+        register_mime_type(mime_types::jpeg, "image/jpeg");
+        register_mime_type(mime_types::html, "HTML Format");
+        register_mime_type(mime_types::uri_list, "text/uri-list");
+        register_mime_type(mime_types::webp, "image/webp");
+        register_mime_type(mime_types::svg, "image/svg+xml");
+        register_mime_type(mime_types::tiff, "image/tiff");
+        register_mime_type(mime_types::json, "application/json");
+        register_mime_type(mime_types::bmp, "image/bmp");
+    }
 
-        WCHAR *buffer = (WCHAR *)GlobalLock(object);
-        if (!buffer)
+    acul::vector<mime_type> clipboard_offer(const window &w)
+    {
+        acul::vector<mime_type> result;
+        clipboard_lock lock(w);
+        if (lock.opened)
         {
-            AWIN_LOG_ERROR("failed to lock global handle. Error code: %lu", GetLastError());
-            GlobalFree(object);
-            return;
-        }
-        MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, buffer, character_count);
-        GlobalUnlock(object);
-
-        // NOTE: Retry clipboard opening a few times as some other application may have it
-        //       open and also the windows Clipboard History reads it after each update
-        HWND hwnd = native_access::get_hwnd(window);
-        while (!OpenClipboard(hwnd))
-        {
-            Sleep(1);
-            tries++;
-
-            if (tries == 3)
+            acul::hashset<mime_type> seen;
+            for (UINT id = 0; (id = EnumClipboardFormats(id));)
             {
-                AWIN_LOG_ERROR("failed to open clipboard");
-                GlobalFree(object);
-                return;
+                auto type = resolve_format(id);
+                if (seen.insert(type).second) result.push_back(type);
             }
         }
+        return result;
+    }
 
-        EmptyClipboard();
-        SetClipboardData(CF_UNICODETEXT, object);
-        CloseClipboard();
+    bool read_clipboard(const window &w, mime_type type, acul::string &out)
+    {
+        clipboard_lock lock(w);
+        if (!lock.opened) return false;
+        if (const auto *format = find_format(type))
+        {
+            auto read = [&](UINT id) {
+                return IsClipboardFormatAvailable(id) && decode(GetClipboardData(id), type, out);
+            };
+            if (read(format->native)) return true;
+            for (auto id : format->aliases)
+                if (read(id)) return true;
+        }
+        if (type == mime_types::binary)
+            for (UINT id = 0; (id = EnumClipboardFormats(id));)
+                if (id >= 0xc000 && resolve_format(id) == mime_types::binary && decode(GetClipboardData(id), type, out))
+                    return true;
+        return false;
+    }
+
+    bool write_clipboard(const window &w, acul::span<const data_payload> items)
+    {
+        struct buffers
+        {
+            acul::vector<HGLOBAL> handles;
+            ~buffers()
+            {
+                for (auto h : handles)
+                    if (h) GlobalFree(h);
+            }
+        } pending;
+        for (auto item : items)
+        {
+            if (!native_format(item.type)) return false;
+            pending.handles.push_back(encode(item));
+            if (!pending.handles.back()) return false;
+        }
+        clipboard_lock lock(w);
+        if (!lock.opened || !EmptyClipboard()) return false;
+        for (size_t i = 0; i < items.size(); ++i)
+        {
+            if (!SetClipboardData(native_format(items[i].type), pending.handles[i])) return false;
+            pending.handles[i] = nullptr;
+        }
+        return true;
+    }
+
+    acul::string get_clipboard_string(const window &w)
+    {
+        acul::string out;
+        read_clipboard(w, mime_types::plain_text, out);
+        return out;
+    }
+
+    void set_clipboard_string(const window &w, const acul::string &text)
+    {
+        data_payload item{mime_types::plain_text, {text.data(), text.size()}};
+        write_clipboard(w, {&item, 1});
+    }
+
+    namespace
+    {
+        class drop_target final : public IDropTarget
+        {
+            ULONG refs = 1;
+            HWND hwnd;
+            acul::vector<mime_type> types;
+            acul::hashmap<mime_type, CLIPFORMAT> ids;
+
+            HRESULT route(drag_phase phase, POINTL pos, DWORD *effect, IDataObject *source = nullptr)
+            {
+                POINT pt{pos.x, pos.y};
+                ScreenToClient(hwnd, &pt);
+                const bool copy = (*effect & DROPEFFECT_COPY) != 0;
+                *effect = DROPEFFECT_NONE;
+                auto *wd = static_cast<window_data *>(GetPropW(hwnd, L"AWIN"));
+                if (!copy || !wd) return S_OK;
+                const acul::span<const mime_type> offer{types.data(), types.size()};
+                auto type = platform::input_drop(wd->owner, phase, {pt.x, pt.y}, offer);
+                if (!type) return S_OK;
+                auto it = ids.find(type);
+                if (it == ids.end()) return S_OK;
+                if (source)
+                {
+                    FORMATETC fmt{it->second, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+                    STGMEDIUM medium{};
+                    if (FAILED(source->GetData(&fmt, &medium))) return S_OK;
+                    acul::string bytes;
+                    bool ok = medium.tymed == TYMED_HGLOBAL && decode(medium.hGlobal, type, bytes);
+                    ReleaseStgMedium(&medium);
+                    if (!ok || platform::input_drop(wd->owner, drag_phase::drop, {pt.x, pt.y}, offer,
+                                                    {type, {bytes.data(), bytes.size()}}) != type)
+                        return S_OK;
+                }
+                *effect = DROPEFFECT_COPY;
+                return S_OK;
+            }
+
+        public:
+            explicit drop_target(HWND h) : hwnd(h) {}
+            HRESULT STDMETHODCALLTYPE QueryInterface(REFIID id, void **out) override
+            {
+                if (!out) return E_POINTER;
+                *out = nullptr;
+                if (id != IID_IUnknown && id != IID_IDropTarget) return E_NOINTERFACE;
+                *out = static_cast<IDropTarget *>(this);
+                AddRef();
+                return S_OK;
+            }
+            ULONG STDMETHODCALLTYPE AddRef() override { return ++refs; }
+            ULONG STDMETHODCALLTYPE Release() override
+            {
+                auto n = --refs;
+                if (!n) delete this;
+                return n;
+            }
+            HRESULT STDMETHODCALLTYPE DragEnter(IDataObject *data, DWORD, POINTL pos, DWORD *effect) override
+            {
+                types.clear();
+                ids.clear();
+                IEnumFORMATETC *list = nullptr;
+                if (SUCCEEDED(data->EnumFormatEtc(DATADIR_GET, &list)))
+                {
+                    FORMATETC f{};
+                    while (list->Next(1, &f, nullptr) == S_OK)
+                    {
+                        CoTaskMemFree(f.ptd);
+                        if (!(f.tymed & TYMED_HGLOBAL) || f.dwAspect != DVASPECT_CONTENT || f.lindex != -1) continue;
+                        auto type = resolve_format(f.cfFormat);
+                        if (ids.count(type)) continue;
+                        types.push_back(type);
+                        ids[type] = f.cfFormat;
+                    }
+                    list->Release();
+                }
+                return route(drag_phase::enter, pos, effect);
+            }
+            HRESULT STDMETHODCALLTYPE DragOver(DWORD, POINTL pos, DWORD *effect) override
+            {
+                return route(drag_phase::over, pos, effect);
+            }
+            HRESULT STDMETHODCALLTYPE DragLeave() override
+            {
+                if (auto *wd = static_cast<window_data *>(GetPropW(hwnd, L"AWIN")))
+                    platform::input_drop(wd->owner, drag_phase::leave, {}, {});
+                types.clear();
+                ids.clear();
+                return S_OK;
+            }
+            HRESULT STDMETHODCALLTYPE Drop(IDataObject *data, DWORD, POINTL pos, DWORD *effect) override
+            {
+                auto hr = route(drag_phase::over, pos, effect, data);
+                DragLeave();
+                return hr;
+            }
+        };
+    } // namespace
+
+    static void register_drop_target(HWND hwnd)
+    {
+        auto *target = new drop_target(hwnd);
+        auto hr = RegisterDragDrop(hwnd, target);
+        target->Release();
+        if (FAILED(hr)) AWIN_LOG_WARN("failed to register drop target: 0x%lx", static_cast<unsigned long>(hr));
     }
 
     cursor cursor::create(cursor::type type)

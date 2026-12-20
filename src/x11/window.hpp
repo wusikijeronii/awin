@@ -68,8 +68,7 @@ namespace awin::platform::x11
     f32 get_dpi(window_data *);
     acul::ipoint32 get_window_size(const window &window);
 
-    acul::string get_clipboard_string();
-    void set_clipboard_string(const acul::string &text);
+    bool publish_clipboard();
 
     void set_window_icon(window_data *, const acul::vector<image> &);
 } // namespace awin::platform::x11

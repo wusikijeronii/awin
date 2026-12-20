@@ -1,10 +1,13 @@
-#include <acul/utility.hpp>
+#include <acul/pair.hpp>
 #include <acul/string/string.hpp>
 #include <acul/string/string_view.hpp>
+#include <acul/utility.hpp>
 #include <awin/awin.hpp>
 #include "../env.hpp"
+#include "../linux_transfer.hpp"
 #include "platform.hpp"
 #include "window.hpp"
+
 
 // Additional mouse button names for XButtonEvent
 #define Button6 6
@@ -852,7 +855,10 @@ namespace awin::platform::x11
         int mid;
 
         // First check for Latin-1 characters (1:1 mapping)
-        if ((keysym >= 0x0020 && keysym <= 0x007e) || (keysym >= 0x00a0 && keysym <= 0x00ff)) { return keysym; }
+        if ((keysym >= 0x0020 && keysym <= 0x007e) || (keysym >= 0x00a0 && keysym <= 0x00ff))
+        {
+            return keysym;
+        }
 
         // Also check for directly encoded 24-bit UCS characters
         if ((keysym & 0xff000000) == 0x01000000) return keysym & 0x00ffffff;
@@ -861,12 +867,9 @@ namespace awin::platform::x11
         while (max >= min)
         {
             mid = (min + max) / 2;
-            if (keysymtab[mid].keysym < keysym)
-                min = mid + 1;
-            else if (keysymtab[mid].keysym > keysym)
-                max = mid - 1;
-            else
-                return keysymtab[mid].ucs;
+            if (keysymtab[mid].keysym < keysym) min = mid + 1;
+            else if (keysymtab[mid].keysym > keysym) max = mid - 1;
+            else return keysymtab[mid].ucs;
         }
 
         // No matching Unicode value found
@@ -879,8 +882,7 @@ namespace awin::platform::x11
     {
         size_t count = 0;
 
-        if (codepoint < 0x80)
-            s[count++] = (char)codepoint;
+        if (codepoint < 0x80) s[count++] = (char)codepoint;
         else if (codepoint < 0x800)
         {
             s[count++] = (codepoint >> 6) | 0xc0;
@@ -910,7 +912,8 @@ namespace awin::platform::x11
         u32 codepoint = 0, count = 0;
         static const u32 offsets[] = {0x00000000u, 0x00003080u, 0x000e2080u, 0x03c82080u, 0xfa082080u, 0x82082080u};
 
-        do {
+        do
+        {
             codepoint = (codepoint << 6) + (unsigned char)**s;
             (*s)++;
             count++;
@@ -929,8 +932,7 @@ namespace awin::platform::x11
         char buf[4];
         for (unsigned char c : latin1)
         {
-            if (c < 0x80)
-                utf8.push_back(char(c));
+            if (c < 0x80) utf8.push_back(char(c));
             else
             {
                 size_t n = encode_utf8(buf, c);
@@ -950,7 +952,7 @@ namespace awin::platform::x11
                event->xproperty.atom == notification->xselection.property;
     }
 
-    static acul::string get_selection_string(Atom selection)
+    static acul::string get_selection_string(Atom selection, Atom requested = None)
     {
         auto &xlib = g_ctx->xlib;
         acul::string &out = (selection == g_ctx->select_atoms.PRIMARY ? g_ctx->primary_selection_string
@@ -960,16 +962,21 @@ namespace awin::platform::x11
 
         out.clear();
 
-        const Atom formats[] = {g_ctx->select_atoms.UTF8_STRING, XA_STRING};
+        const Atom formats[] = {requested ? requested : g_ctx->select_atoms.UTF8_STRING, requested ? None : XA_STRING};
 
         for (Atom target : formats)
         {
+            if (!target) break;
             XEvent event;
             xlib.XConvertSelection(g_ctx->display, selection, target, g_ctx->select_atoms.AWIN_SELECTION,
                                    g_ctx->helper_window, CurrentTime);
 
+            const auto deadline = get_time() + 3.0;
             while (!xlib.XCheckTypedWindowEvent(g_ctx->display, g_ctx->helper_window, SelectionNotify, &event))
-                wait_for_x11_event(nullptr);
+            {
+                f64 timeout = deadline - get_time();
+                if (timeout <= 0 || !wait_for_x11_event(&timeout)) return {};
+            }
 
             auto *sel = &event.xselection;
             if (sel->property == None) continue;
@@ -989,7 +996,14 @@ namespace awin::platform::x11
                 {
                     XEvent dummy;
                     while (!xlib.XCheckIfEvent(g_ctx->display, &dummy, is_sel_prop_new_value_notify, (XPointer)&event))
-                        wait_for_x11_event(nullptr);
+                    {
+                        f64 timeout = deadline - get_time();
+                        if (timeout <= 0 || !wait_for_x11_event(&timeout))
+                        {
+                            xlib.XFree(data);
+                            return {};
+                        }
+                    }
 
                     xlib.XFree(data);
 
@@ -997,27 +1011,24 @@ namespace awin::platform::x11
                                             AnyPropertyType, &actual_type, &actual_format, &item_count, &bytes_after,
                                             &data);
 
-                    if (item_count > 0)
-                        aggregate.append(reinterpret_cast<char *>(data), item_count);
+                    if (item_count > 0) aggregate.append(reinterpret_cast<char *>(data), item_count);
                     else
                     {
                         if (!aggregate.empty())
                         {
-                            if (target == XA_STRING)
-                                out = convert_latin1_to_utf8(aggregate);
-                            else
-                                out = acul::move(aggregate);
+                            if (target == XA_STRING) out = convert_latin1_to_utf8(aggregate);
+                            else out = acul::move(aggregate);
                         }
                         break;
                     }
                 }
             }
-            else if (actual_type == target)
+            else if (target == g_ctx->select_atoms.TARGETS && actual_format == 32 && data)
+                out = acul::string(reinterpret_cast<char *>(data), item_count * sizeof(Atom));
+            else if (actual_type == target && actual_format == 8 && data)
             {
-                if (target == XA_STRING)
-                    out = convert_latin1_to_utf8(reinterpret_cast<char *>(data));
-                else
-                    out = reinterpret_cast<char *>(data);
+                if (target == XA_STRING) out = convert_latin1_to_utf8(reinterpret_cast<char *>(data));
+                else out = acul::string(reinterpret_cast<char *>(data), item_count);
             }
 
             xlib.XFree(data);
@@ -1025,20 +1036,65 @@ namespace awin::platform::x11
             if (!out.empty()) break;
         }
 
-        if (out.empty()) AWIN_LOG_ERROR("failed to convert X11 selection to UTF-8 string");
-
         return out;
     }
 
-    acul::string get_clipboard_string() { return get_selection_string(g_ctx->select_atoms.CLIPBOARD); }
+    acul::string read_selection(Atom selection, Atom target) { return get_selection_string(selection, target); }
 
-    void set_clipboard_string(const acul::string &text)
+    static acul::vector<acul::pair<mime_type, Atom>> external_targets()
     {
-        platform::g_env->clipboard_data = text;
+        auto bytes = read_selection(g_ctx->select_atoms.CLIPBOARD, g_ctx->select_atoms.TARGETS);
+        acul::vector<acul::pair<mime_type, Atom>> result;
+        for (size_t i = 0; i + sizeof(Atom) <= bytes.size(); i += sizeof(Atom))
+        {
+            Atom id;
+            memcpy(&id, bytes.data() + i, sizeof(id));
+            if (id == g_ctx->select_atoms.TARGETS || id == g_ctx->select_atoms.MULTIPLE) continue;
+            auto *name = g_ctx->xlib.XGetAtomName(g_ctx->display, id);
+            if (!name) continue;
+            result.emplace_back(transfer::resolve(name), id);
+            if (result.back().first == mime_types::uri_list) result.emplace_back(mime_types::files, id);
+            g_ctx->xlib.XFree(name);
+        }
+        return result;
+    }
+
+    acul::vector<mime_type> clipboard_types()
+    {
+        if (g_ctx->xlib.XGetSelectionOwner(g_ctx->display, g_ctx->select_atoms.CLIPBOARD) == g_ctx->helper_window)
+            return transfer::offered(g_env->transfer.published);
+        acul::vector<mime_type> result;
+        acul::hashset<mime_type> seen;
+        for (auto [type, id] : external_targets())
+            if (seen.insert(type).second) result.push_back(type);
+        return result;
+    }
+
+    bool read_type(mime_type type, acul::string &out)
+    {
+        auto selection = g_ctx->select_atoms.CLIPBOARD;
+        if (g_ctx->xlib.XGetSelectionOwner(g_ctx->display, selection) == g_ctx->helper_window)
+            return transfer::local(type, out);
+        out.clear();
+        if (type == mime_types::plain_text) out = get_selection_string(selection);
+        if (out.empty())
+        {
+            for (auto [t, id] : external_targets())
+                if (type == t)
+                {
+                    out = read_selection(selection, id);
+                    break;
+                }
+        }
+        return !out.empty() && (type != mime_types::files || transfer::decode_paths(out));
+    }
+    bool publish_clipboard()
+    {
         auto &xlib = g_ctx->xlib;
         xlib.XSetSelectionOwner(g_ctx->display, g_ctx->select_atoms.CLIPBOARD, g_ctx->helper_window, CurrentTime);
         if (xlib.XGetSelectionOwner(g_ctx->display, g_ctx->select_atoms.CLIPBOARD) != g_ctx->helper_window)
-            AWIN_LOG_ERROR("failed to become owner of clipboard selection");
+            return false;
+        return true;
     }
 
     // Translates an X event modifier state mask
@@ -1100,8 +1156,8 @@ namespace awin::platform::x11
                 {
                     const char *c = utf8.c_str();
                     while (static_cast<size_t>(c - utf8.c_str()) < utf8.size())
-                        acul::events::dispatch_event_group<char_input_event>(g_env->events.char_input, window_data->owner,
-                                                                           decode_utf8(&c));
+                        acul::events::dispatch_event_group<char_input_event>(g_env->events.char_input,
+                                                                             window_data->owner, decode_utf8(&c));
                 }
             }
         }
@@ -1115,7 +1171,7 @@ namespace awin::platform::x11
             const u32 codepoint = keysym_to_unicode(keysym);
             if (codepoint != UINT32_MAX)
                 acul::events::dispatch_event_group<char_input_event>(g_env->events.char_input, window_data->owner,
-                                                                   codepoint);
+                                                                     codepoint);
         }
     }
 
@@ -1160,15 +1216,15 @@ namespace awin::platform::x11
         {
             case Button1:
                 acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::mouse_key::left, io::key_press_state::press);
+                                                                      io::mouse_key::left, io::key_press_state::press);
                 return;
             case Button2:
-                acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::mouse_key::middle, io::key_press_state::press);
+                acul::events::dispatch_event_group<mouse_click_event>(
+                    g_env->events.mouse_click, window_data->owner, io::mouse_key::middle, io::key_press_state::press);
                 return;
             case Button3:
                 acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::mouse_key::right, io::key_press_state::press);
+                                                                      io::mouse_key::right, io::key_press_state::press);
                 return;
                 // Modern X provides scroll events as mouse button presses
             case Button4:
@@ -1184,8 +1240,8 @@ namespace awin::platform::x11
                 acul::events::dispatch_event_group<scroll_event>(g_env->events.scroll, window_data->owner, -1.0, 0.0);
                 return;
             default:
-                acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::mouse_key::unknown, io::key_press_state::press);
+                acul::events::dispatch_event_group<mouse_click_event>(
+                    g_env->events.mouse_click, window_data->owner, io::mouse_key::unknown, io::key_press_state::press);
                 return;
         }
     }
@@ -1195,20 +1251,20 @@ namespace awin::platform::x11
         switch (event->xbutton.button)
         {
             case Button1:
-                acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::mouse_key::left, io::key_press_state::release);
+                acul::events::dispatch_event_group<mouse_click_event>(
+                    g_env->events.mouse_click, window_data->owner, io::mouse_key::left, io::key_press_state::release);
                 return;
             case Button2:
-                acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::mouse_key::middle, io::key_press_state::release);
+                acul::events::dispatch_event_group<mouse_click_event>(
+                    g_env->events.mouse_click, window_data->owner, io::mouse_key::middle, io::key_press_state::release);
                 return;
             case Button3:
-                acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::mouse_key::right, io::key_press_state::release);
+                acul::events::dispatch_event_group<mouse_click_event>(
+                    g_env->events.mouse_click, window_data->owner, io::mouse_key::right, io::key_press_state::release);
                 return;
             default:
-                acul::events::dispatch_event_group<mouse_click_event>(g_env->events.mouse_click, window_data->owner,
-                                                                    io::mouse_key::unknown, io::key_press_state::press);
+                acul::events::dispatch_event_group<mouse_click_event>(
+                    g_env->events.mouse_click, window_data->owner, io::mouse_key::unknown, io::key_press_state::press);
         }
     }
 } // namespace awin::platform::x11

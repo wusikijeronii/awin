@@ -53,6 +53,8 @@ namespace awin
         ACUL_ASSERT(g_env && g_env->ed);
         auto *ed = g_env->ed;
         auto &events = g_env->events;
+        events = {};
+        acul::events::cache_event_group(event_id::drop, events.drop, ed);
         acul::events::cache_event_group(event_id::focus, events.focus, ed);
         acul::events::cache_event_group(event_id::scroll, events.scroll, ed);
         acul::events::cache_event_group(event_id::minimize, events.minimize, ed);

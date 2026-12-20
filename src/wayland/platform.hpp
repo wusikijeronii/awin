@@ -6,6 +6,7 @@
 #include <awin/symbol_export.h>
 #include <linux/input-event-codes.h>
 #include "../linux_pd.hpp"
+#include "../linux_transfer.hpp"
 #include "loaders.hpp"
 // client
 #define wl_display_connect           awin::platform::wayland::g_ctx->wl.client.wl_display_connect
@@ -136,12 +137,7 @@ struct wl_cursor
 
 namespace awin::platform::wayland
 {
-    struct offer
-    {
-        wl_data_offer *offer;
-        bool text_plain_utf8;
-        bool text_uri_list;
-    };
+    void release_offers();
 
     struct wayland_loader
     {
@@ -299,6 +295,12 @@ namespace awin::platform::wayland
 
     extern AWIN_EXPORT struct context
     {
+        acul::hashmap<wl_data_offer *, acul::vector<transfer::format>> incoming;
+        wl_data_offer *drag_offer = nullptr;
+        transfer::drag current_drag;
+        bool copy_allowed = false;
+        u32 drag_serial = 0;
+
         wayland_loader wl;
 
         wl_display *display;
@@ -331,7 +333,6 @@ namespace awin::platform::wayland
         wl_surface *cursor_surface;
         int cursor_timer_fd;
         acul::vector<output> outputs;
-        acul::vector<offer> offers;
         wl_data_offer *selection_offer;
         wl_data_source *selection_source;
 

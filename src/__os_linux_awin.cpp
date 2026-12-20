@@ -2,6 +2,7 @@
 #include <acul/pair.hpp>
 #include <awin/native_access.hpp>
 #include "env.hpp"
+#include "linux_transfer.hpp"
 #include "wayland/platform.hpp"
 #include "x11/platform.hpp"
 
@@ -92,6 +93,7 @@ namespace awin
                 AWIN_LOG_ERROR("unknown window backend");
                 return false;
             }
+            init_mime_registry();
             if (!pd.pcall.init_platform()) return false;
             poll_monitors(g_env->monitors);
             return true;
@@ -266,11 +268,75 @@ namespace awin
 
     acul::ipoint32 get_window_size_origin(const window &window) { return get_window_size(window); }
 
-    acul::string get_clipboard_string(const window &window) { return platform::pd.pcall.get_clipboard_string(); }
-
-    void set_clipboard_string(const window &window, const acul::string &text)
+    bool register_mime_type(mime_type type, const char *name)
     {
-        platform::pd.pcall.set_clipboard_string(text);
+        if (!mime_id(type) || !name || !*name) return false;
+        auto &registry = platform::g_env->transfer.registry;
+        auto &by_name = platform::g_env->transfer.by_name;
+        auto existing = by_name.find(name);
+        if (existing != by_name.end()) return existing->second == type;
+        auto it = registry.find(mime_id(type));
+        if (it == registry.end()) registry[mime_id(type)] = {type, name};
+        else if (it->second.type != type) return false;
+        by_name[name] = type;
+        return true;
+    }
+    void init_mime_registry()
+    {
+        register_mime_type(mime_types::plain_text, "text/plain");
+        register_mime_type(mime_types::plain_text, "text/plain;charset=utf-8");
+        register_mime_type(mime_types::plain_text, "UTF8_STRING");
+        register_mime_type(mime_types::binary, "application/octet-stream");
+        register_mime_type(mime_types::uri_list, "text/uri-list");
+        register_mime_type(mime_types::png, "image/png");
+        register_mime_type(mime_types::jpeg, "image/jpeg");
+        register_mime_type(mime_types::webp, "image/webp");
+        register_mime_type(mime_types::bmp, "image/bmp");
+        register_mime_type(mime_types::svg, "image/svg+xml");
+        register_mime_type(mime_types::tiff, "image/tiff");
+        register_mime_type(mime_types::html, "text/html");
+        register_mime_type(mime_types::json, "application/json");
+    }
+    acul::vector<mime_type> clipboard_offer(const window &)
+    {
+        return platform::pd.backend_type == AWIN_BACKEND_WAYLAND ? platform::wayland::clipboard_types()
+                                                                 : platform::x11::clipboard_types();
+    }
+    bool read_clipboard(const window &, mime_type type, acul::string &out)
+    {
+        return platform::pd.backend_type == AWIN_BACKEND_WAYLAND ? platform::wayland::read_type(type, out)
+                                                                 : platform::x11::read_type(type, out);
+    }
+    bool write_clipboard(const window &, acul::span<const data_payload> items)
+    {
+        acul::vector<platform::transfer::payload> data;
+        for (auto item : items)
+        {
+            if (!platform::transfer::name(item.type) || item.bytes.empty()) return false;
+            if (item.type == mime_types::files)
+            {
+                acul::string uris;
+                if (!platform::transfer::encode_paths(item.bytes, uris)) return false;
+                data.push_back({mime_types::uri_list, acul::move(uris)});
+            }
+            else data.push_back({item.type, acul::string(item.bytes.data(), item.bytes.size())});
+        }
+        if (data.empty()) return false;
+        platform::g_env->transfer.published.swap(data);
+        if (platform::pd.pcall.publish_clipboard()) return true;
+        platform::g_env->transfer.published.swap(data);
+        return false;
+    }
+    acul::string get_clipboard_string(const window &w)
+    {
+        acul::string out;
+        read_clipboard(w, mime_types::plain_text, out);
+        return out;
+    }
+    void set_clipboard_string(const window &w, const acul::string &text)
+    {
+        data_payload item{mime_types::plain_text, {text.data(), text.size()}};
+        write_clipboard(w, {&item, 1});
     }
 
     void set_window_icon(window &window, const acul::vector<image> &images)

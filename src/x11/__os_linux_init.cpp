@@ -462,8 +462,7 @@ namespace awin::platform::x11
         caller.push_empty_event = push_empty_event;
         caller.get_dpi = get_dpi;
         caller.get_window_size = get_window_size;
-        caller.get_clipboard_string = get_clipboard_string;
-        caller.set_clipboard_string = set_clipboard_string;
+        caller.publish_clipboard = publish_clipboard;
     }
 
     void init_wcall_data(linux_window_caller &caller)

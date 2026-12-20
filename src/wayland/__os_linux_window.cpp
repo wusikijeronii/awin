@@ -10,6 +10,7 @@
 #include "loaders.hpp"
 #include "platform.hpp"
 #include "window.hpp"
+
 //
 #include "fractional-scale-v1-client-protocol.h"
 #include "idle-inhibit-unstable-v1-client-protocol.h"
@@ -74,8 +75,7 @@ namespace awin
             window->resize_tracker.candidate = false;
             window->resize_tracker.platform_active = false;
             set_window_state_flag(window->state_flags, window_state_flags::active_resizing, false);
-            set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update,
-                                  window->state_flags & window_state_flags::focused);
+            set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update, true);
             acul::events::dispatch_event_group<resize_event>(g_env->events.resize, window->owner,
                                                              window->resize_tracker.last_dimensions,
                                                              resize_flags::repeat | resize_flags::repeat_end);
@@ -405,7 +405,6 @@ namespace awin
         inline void mark_focus_window(wayland_window_data *window)
         {
             set_window_state_flag(window->state_flags, window_state_flags::focused, true);
-            set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update, true);
             acul::events::dispatch_event_group<focus_event>(g_env->events.focus, window->owner, true);
             if (!g_ctx->relative_pointer_manager || window->relative_pointer) return;
             window->relative_pointer =
@@ -416,8 +415,8 @@ namespace awin
         inline void unmark_focus_window(wayland_window_data *window)
         {
             set_window_state_flag(window->state_flags, window_state_flags::focused, false);
-            set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update, false);
             acul::events::dispatch_event_group<focus_event>(g_env->events.focus, window->owner, false);
+            release_pressed_keys(window);
             if (!window->relative_pointer) return;
             zwp_relative_pointer_v1_destroy(window->relative_pointer);
             window->relative_pointer = nullptr;
@@ -592,62 +591,116 @@ namespace awin
 
         void add_seat_listener(wl_seat *seat) { wl_seat_add_listener(seat, &seat_listener, NULL); }
 
-        static void data_offer_handle_offer(void *user_data, wl_data_offer *offer, const char *mime_type)
-        {
-            for (auto &info : g_ctx->offers)
-            {
-                if (info.offer != offer) continue;
+        static acul::string read_data_offer_as_string(wl_data_offer *, const char *);
 
-                if (strcmp(mime_type, "text/plain;charset=utf-8") == 0) info.text_plain_utf8 = true;
-                else if (strcmp(mime_type, "text/uri-list") == 0) info.text_uri_list = true;
-                break;
-            }
+        static const char *lookup(wl_data_offer *offer, mime_type type)
+        {
+            if (type == mime_types::files) type = mime_types::uri_list;
+            if (offer)
+                for (auto &f : g_ctx->incoming[offer])
+                    if (f.type == type) return f.name.c_str();
+            return nullptr;
         }
 
-        static const struct wl_data_offer_listener data_offer_listener = {data_offer_handle_offer};
-
-        static void data_device_handle_data_offer(void *user_data, wl_data_device *device, wl_data_offer *offer)
+        static void data_offer_handle_offer(void *, wl_data_offer *offer, const char *mime)
         {
-            g_ctx->offers.emplace_back(offer);
+            g_ctx->incoming[offer].push_back({transfer::resolve(mime), mime});
+        }
+        static void offer_action(void *, wl_data_offer *offer, u32 action)
+        {
+            if (offer == g_ctx->drag_offer) g_ctx->copy_allowed = action == WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY;
+        }
+        static const struct wl_data_offer_listener data_offer_listener = {
+            data_offer_handle_offer, [](void *, wl_data_offer *, u32) {}, offer_action};
+
+        static void data_device_handle_data_offer(void *, wl_data_device *, wl_data_offer *offer)
+        {
             wl_data_offer_add_listener(offer, &data_offer_listener, nullptr);
         }
-
-        static void data_device_handle_enter(void *user_data, wl_data_device *device, u32 serial, wl_surface *surface,
-                                             wl_fixed_t x, wl_fixed_t y, wl_data_offer *offer)
+        static void route_drag(drag_phase phase, wl_fixed_t x, wl_fixed_t y)
         {
+            if (!g_ctx->drag_offer) return;
+            g_ctx->current_drag.pos = {wl_fixed_to_int(x), wl_fixed_to_int(y)};
+            g_ctx->current_drag.selected = g_ctx->current_drag.send(phase);
+            wl_data_offer_accept(g_ctx->drag_offer, g_ctx->drag_serial,
+                                 lookup(g_ctx->drag_offer, g_ctx->current_drag.selected));
         }
-
-        static void data_device_handle_leave(void *user_data, wl_data_device *device) {}
-
-        static void data_device_handle_motion(void *user_data, wl_data_device *device, u32 time, wl_fixed_t x,
-                                              wl_fixed_t y)
+        static void data_device_handle_enter(void *, wl_data_device *, u32 serial, wl_surface *surface, wl_fixed_t x,
+                                             wl_fixed_t y, wl_data_offer *offer)
         {
+            auto *wd = static_cast<wayland_window_data *>(wl_surface_get_user_data(surface));
+            if (!offer || !wd) return;
+            g_ctx->drag_offer = offer;
+            g_ctx->drag_serial = serial;
+            g_ctx->current_drag.owner = wd->owner;
+            g_ctx->current_drag.types = transfer::offered(g_ctx->incoming[offer]);
+            g_ctx->copy_allowed = wl_data_offer_get_version(offer) < 3;
+            if (!g_ctx->copy_allowed)
+            {
+                constexpr u32 copy = WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY;
+                wl_data_offer_set_actions(offer, copy, copy);
+            }
+            route_drag(drag_phase::enter, x, y);
         }
-
-        static void data_device_handle_drop(void *user_data, wl_data_device *device) {}
-
-        static void data_device_handle_selection(void *user_data, wl_data_device *device, wl_data_offer *offer)
+        static void release_drag_offer()
+        {
+            if (!g_ctx->drag_offer) return;
+            g_ctx->incoming.erase(g_ctx->drag_offer);
+            wl_data_offer_destroy(g_ctx->drag_offer);
+            g_ctx->drag_offer = nullptr;
+            g_ctx->drag_serial = 0;
+            g_ctx->copy_allowed = false;
+        }
+        static void data_device_handle_leave(void *, wl_data_device *)
+        {
+            g_ctx->current_drag.leave();
+            release_drag_offer();
+        }
+        static void data_device_handle_motion(void *, wl_data_device *, u32, wl_fixed_t x, wl_fixed_t y)
+        {
+            route_drag(drag_phase::over, x, y);
+        }
+        static void data_device_handle_drop(void *user, wl_data_device *device)
+        {
+            auto &drag = g_ctx->current_drag;
+            auto *offer = g_ctx->drag_offer;
+            if (!offer) return;
+            auto *mime = lookup(offer, drag.selected);
+            if (mime && g_ctx->copy_allowed)
+            {
+                acul::string bytes;
+                bytes = read_data_offer_as_string(offer, mime);
+                if (!bytes.empty() && (drag.selected != mime_types::files || transfer::decode_paths(bytes)) &&
+                    drag.send(drag_phase::drop, {drag.selected, {bytes.data(), bytes.size()}}) == drag.selected &&
+                    wl_data_offer_get_version(offer) >= 3)
+                    wl_data_offer_finish(offer);
+            }
+            data_device_handle_leave(user, device);
+        }
+        static void data_device_handle_selection(void *, wl_data_device *, wl_data_offer *offer)
         {
             if (g_ctx->selection_offer)
             {
+                g_ctx->incoming.erase(g_ctx->selection_offer);
                 wl_data_offer_destroy(g_ctx->selection_offer);
-                g_ctx->selection_offer = NULL;
             }
-
-            for (unsigned int i = 0; i < g_ctx->offers.size(); i++)
-            {
-                if (g_ctx->offers[i].offer == offer)
-                {
-                    if (g_ctx->offers[i].text_plain_utf8) g_ctx->selection_offer = offer;
-                    else wl_data_offer_destroy(offer);
-
-                    g_ctx->offers[i] = g_ctx->offers.back();
-                    g_ctx->offers.pop_back();
-                    break;
-                }
-            }
+            g_ctx->selection_offer = offer;
         }
 
+        acul::vector<mime_type> clipboard_types()
+        {
+            if (g_ctx->selection_source) return transfer::offered(g_env->transfer.published);
+            if (!g_ctx->selection_offer) return {};
+            return transfer::offered(g_ctx->incoming[g_ctx->selection_offer]);
+        }
+        bool read_type(mime_type type, acul::string &out)
+        {
+            if (g_ctx->selection_source) return transfer::local(type, out);
+            auto *mime = lookup(g_ctx->selection_offer, type);
+            if (!mime) return false;
+            out = read_data_offer_as_string(g_ctx->selection_offer, mime);
+            return !out.empty() && (type != mime_types::files || transfer::decode_paths(out));
+        }
         const struct wl_data_device_listener data_device_listener = {
             data_device_handle_data_offer, data_device_handle_enter, data_device_handle_leave,
             data_device_handle_motion,     data_device_handle_drop,  data_device_handle_selection,
@@ -962,7 +1015,6 @@ namespace awin
 
         static int create_anonymous_file(off_t size)
         {
-            static acul::string _template = "/awin-shared-XXXXXX";
             const char *path;
             int fd;
             int ret;
@@ -979,7 +1031,7 @@ namespace awin
                 }
 
                 acul::string name{path};
-                name += _template;
+                name += "/awin-shared-XXXXXX";
 
                 fd = create_tmpfile_cloexec((char *)name.c_str());
                 if (fd < 0) return -1;
@@ -1275,6 +1327,11 @@ namespace awin
 
         void destroy(window_data *window_data)
         {
+            if (g_ctx->current_drag.owner == window_data->owner)
+            {
+                g_ctx->current_drag = {};
+                release_drag_offer();
+            }
             auto *wl_data = (wayland_window_data *)window_data;
             auto it = acul::find(g_ctx->windows.begin(), g_ctx->windows.end(), wl_data);
             if (it != g_ctx->windows.end()) g_ctx->windows.erase(it);
@@ -1460,7 +1517,9 @@ namespace awin
         void wait_events_timeout()
         {
             f64 resize_timeout = AWIN_RESIZE_POLL_TICK;
-            f64 *timeout = g_env->timeout > AWIN_TIMEOUT_INF ? &g_env->timeout : NULL;
+            f64 requested = g_env->timeout;
+            g_env->timeout = AWIN_TIMEOUT_INF;
+            f64 *timeout = requested > AWIN_TIMEOUT_INF ? &requested : NULL;
             if (has_active_resize_tracker())
             {
                 if (!timeout || *timeout > AWIN_RESIZE_POLL_TICK) timeout = &resize_timeout;
@@ -1501,15 +1560,15 @@ namespace awin
         static void data_source_handle_send(void *user_data, wl_data_source *source, const char *mime_type, int fd)
         {
             // ignore it if this is an outdated or invalid request
-            if (g_ctx->selection_source != source || strcmp(mime_type, "text/plain;charset=utf-8") != 0)
+            acul::string data;
+            if (g_ctx->selection_source == source) transfer::local(transfer::resolve(mime_type), data);
+            if (data.empty())
             {
                 close(fd);
                 return;
             }
-
-            char *string = (char *)g_env->clipboard_data.c_str();
-            size_t length = g_env->clipboard_data.length();
-
+            const char *string = data.data();
+            size_t length = data.size();
             while (length > 0)
             {
                 const ssize_t result = write(fd, string, length);
@@ -1560,6 +1619,12 @@ namespace awin
 
             for (;;)
             {
+                pollfd fd{fds[0], POLLIN, 0};
+                if (poll(&fd, 1, 3000) <= 0)
+                {
+                    close(fds[0]);
+                    return {};
+                }
                 ssize_t bytes_read = read(fds[0], buffer.data(), buffer.size());
                 if (bytes_read == 0) // EOF
                     break;
@@ -1569,6 +1634,7 @@ namespace awin
 
                     close(fds[0]);
                     AWIN_LOG_ERROR("failed to read from data offer pipe: %s", strerror(errno));
+                    return {};
                 }
 
                 r.append(buffer.data(), bytes_read);
@@ -1577,38 +1643,29 @@ namespace awin
             return r;
         }
 
-        acul::string get_clipboard_string()
+        void release_offers()
         {
-            if (!g_ctx->selection_offer)
-            {
-                AWIN_LOG_ERROR("no clipboard data available");
-                return {};
-            }
-
-            if (g_ctx->selection_source) return g_env->clipboard_data;
-            g_env->clipboard_data = read_data_offer_as_string(g_ctx->selection_offer, "text/plain;charset=utf-8");
-            return g_env->clipboard_data;
+            for (auto &entry : g_ctx->incoming) wl_data_offer_destroy(entry.first);
+            g_ctx->incoming.clear();
+            g_ctx->drag_offer = nullptr;
+            g_ctx->current_drag = {};
         }
-
-        void set_clipboard_string(const acul::string &text)
+        bool publish_clipboard()
         {
-            if (g_ctx->selection_source)
-            {
-                wl_data_source_destroy(g_ctx->selection_source);
-                g_ctx->selection_source = NULL;
-            }
-
-            g_env->clipboard_data = text;
-
-            g_ctx->selection_source = wl_data_device_manager_create_data_source(g_ctx->data_device_manager);
-            if (!g_ctx->selection_source)
-            {
-                AWIN_LOG_ERROR("failed to create clipboard data source");
-                return;
-            }
+            if (!g_ctx->data_device || !g_ctx->serial) return false;
+            auto *source = wl_data_device_manager_create_data_source(g_ctx->data_device_manager);
+            if (!source) return false;
+            if (g_ctx->selection_source) wl_data_source_destroy(g_ctx->selection_source);
+            g_ctx->selection_source = source;
             wl_data_source_add_listener(g_ctx->selection_source, &data_source_listener, NULL);
-            wl_data_source_offer(g_ctx->selection_source, "text/plain;charset=utf-8");
+            for (auto &f : g_env->transfer.published)
+            {
+                wl_data_source_offer(g_ctx->selection_source, transfer::name(f.type));
+                if (f.type == mime_types::plain_text)
+                    wl_data_source_offer(g_ctx->selection_source, "text/plain;charset=utf-8");
+            }
             wl_data_device_set_selection(g_ctx->data_device, g_ctx->selection_source, g_ctx->serial);
+            return true;
         }
 
         void set_window_icon(window_data *, const acul::vector<image> &)
@@ -1680,21 +1737,21 @@ namespace awin
                 const char *name, *fallback;
             };
 
-            static const acul::hashmap<cursor::type, shape> cursor_map = {
-                {cursor::type::arrow, {"default", "left_ptr"}},
-                {cursor::type::ibeam, {"text", "xterm"}},
-                {cursor::type::crosshair, {"crosshair", "crosshair"}},
-                {cursor::type::hand, {"pointer", "hand2"}},
-                {cursor::type::resize_ew, {"ew-resize", "sb_h_double_arrow"}},
-                {cursor::type::resize_ns, {"ns-resize", "sb_v_double_arrow"}},
-                {cursor::type::resize_nwse, {"nwse-resize", "bottom_right_corner"}},
-                {cursor::type::resize_nesw, {"nesw-resize", "bottom_left_corner"}},
-                {cursor::type::resize_all, {"all-scroll", "fleur"}},
-                {cursor::type::not_allowed, {"not-allowed", "not-allowed"}}};
-
-            auto it = cursor_map.find(type);
-            if (it == cursor_map.end()) return nullptr;
-            const auto &entry = it->second;
+            static constexpr shape cursor_map[] = {
+                {"default", "left_ptr"},                // arrow
+                {"text", "xterm"},                      // ibeam
+                {"crosshair", "crosshair"},             // crosshair
+                {"pointer", "hand2"},                   // hand
+                {"ew-resize", "sb_h_double_arrow"},     // resize_ew
+                {"ns-resize", "sb_v_double_arrow"},     // resize_ns
+                {"nwse-resize", "bottom_right_corner"}, // resize_nwse
+                {"nesw-resize", "bottom_left_corner"},  // resize_nesw
+                {"all-scroll", "fleur"},                // resize_all
+                {"not-allowed", "not-allowed"},         // not_allowed
+            };
+            const auto index = static_cast<size_t>(type);
+            if (index >= sizeof(cursor_map) / sizeof(cursor_map[0])) return nullptr;
+            const auto &entry = cursor_map[index];
             auto *cursor = acul::alloc<wayland_cursor>();
             cursor->handle = wl_cursor_theme_get_cursor(g_ctx->cursor_theme, entry.name);
             if (!cursor->handle) cursor->handle = wl_cursor_theme_get_cursor(g_ctx->cursor_theme, entry.fallback);

@@ -5,6 +5,7 @@
 #include <acul/point.hpp>
 #include <acul/type_traits.hpp>
 #include <acul/vector.hpp>
+#include "mime_types.hpp"
 #include "types.hpp"
 
 #define AWIN_BACKEND_UNKNOWN -1
@@ -134,7 +135,9 @@ namespace awin
         // check whether the owner may update this window surface from the main render loop.
         inline bool accepts_surface_update() const
         {
-            return _data->state_flags & window_state_flags::accepts_surface_update;
+            constexpr auto mask = window_state_flags::accepts_surface_update | window_state_flags::ready_to_close;
+            return (_data->state_flags & mask) == window_state_flags::accepts_surface_update &&
+                   !(_data->flags & (window_flags::minimized | window_flags::hidden));
         }
 
         // check whether the window is currently inside an active resize series.
@@ -242,6 +245,7 @@ namespace awin
             mouse_enter = 0x1DFE0E9A4D85B1EE,
             mouse_move_delta = 0x15F068FC45DB86CE,
             mouse_move = 0x037E8253212E7276,
+            drop = 0xAE069EBAE57673CF,
             scroll = 0x0D66A892FC053357,
             dpi_changed = 0x37516DB961C1BF7A,
             monitor_change = 0x32F251D7114348D8,
@@ -264,6 +268,31 @@ namespace awin
     };
 
     ACUL_ENUM_FLAGS(resize_flags);
+
+    // Offer and payload spans are valid only during synchronous dispatch.
+    struct drop_event : public acul::events::event
+    {
+        class window *window;
+        drag_phase phase;
+        acul::ipoint32 position;
+        acul::span<const mime_type> offer;
+        data_payload payload;
+
+        drop_event(class window *window, drag_phase phase, acul::ipoint32 position, acul::span<const mime_type> offer,
+                   data_payload payload)
+            : event(event_id::drop), window(window), phase(phase), position(position), offer(offer), payload(payload)
+        {
+        }
+
+        mime_type accepted_type() const { return _accepted; }
+        void accept(mime_type type) const
+        {
+            if (!_accepted) _accepted = type;
+        }
+
+    private:
+        mutable mime_type _accepted = 0;
+    };
 
     // represents a focus change event in a window.
     struct focus_event : public acul::events::event
@@ -367,7 +396,7 @@ namespace awin
         acul::ipoint32 position;
         resize_flags flags;
 
-        explicit resize_event(class window *window= nullptr, acul::ipoint32 position = {},
+        explicit resize_event(class window *window = nullptr, acul::ipoint32 position = {},
                               resize_flags flags = resize_flags::none)
             : event(event_id::resize), window(window), position(position), flags(flags)
         {
@@ -381,7 +410,7 @@ namespace awin
         f32 h;                // the horizontal scroll value.
         f32 v;                // the vertical scroll value.
 
-        explicit scroll_event(class window *window= nullptr, f32 hscroll = 0.0f, f32 vscroll = 0.0f)
+        explicit scroll_event(class window *window = nullptr, f32 hscroll = 0.0f, f32 vscroll = 0.0f)
             : event(event_id::scroll), window(window), h(hscroll), v(vscroll)
         {
         }
@@ -393,7 +422,7 @@ namespace awin
         class window *window; // pointer to the associated window object.
         acul::fpoint32 dpi;
 
-        explicit dpi_change_event(class window *window= nullptr, f32 x_dpi = 0.0f, f32 y_dpi = 0.0f)
+        explicit dpi_change_event(class window *window = nullptr, f32 x_dpi = 0.0f, f32 y_dpi = 0.0f)
             : event(event_id::dpi_changed), window(window), dpi(x_dpi, y_dpi)
         {
         }
@@ -404,7 +433,7 @@ namespace awin
         class window *window;
         const struct monitor *monitor;
 
-        explicit monitor_change_event(class window *window= nullptr, const struct monitor *monitor = nullptr)
+        explicit monitor_change_event(class window *window = nullptr, const struct monitor *monitor = nullptr)
             : event(event_id::monitor_change), window(window), monitor(monitor)
         {
         }

@@ -71,8 +71,7 @@ namespace awin
             window->resize_tracker.active = false;
             window->resize_tracker.candidate = false;
             set_window_state_flag(window->state_flags, window_state_flags::active_resizing, false);
-            set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update,
-                                  window->state_flags & window_state_flags::focused);
+            set_window_state_flag(window->state_flags, window_state_flags::accepts_surface_update, true);
             acul::events::dispatch_event_group<resize_event>(g_env->events.resize, window->owner,
                                                              window->resize_tracker.last_dimensions,
                                                              resize_flags::repeat | resize_flags::repeat_end);
@@ -174,6 +173,97 @@ namespace awin
         }
 
         // Set the specified property to the selection converted to the requested target
+        static Atom atom(const char *name) { return g_ctx->xlib.XInternAtom(g_ctx->display, name, False); }
+        static bool handle_xdnd(const XClientMessageEvent &msg, window_data *wd)
+        {
+            auto &xdnd = g_ctx->xdnd;
+            auto &xdnd_types = g_ctx->xdnd_types;
+            auto &source_window = g_ctx->source_window;
+            auto &x = g_ctx->xlib;
+            auto kind = msg.message_type;
+            if (msg.format != 32) return false;
+            if (kind == atom("XdndEnter"))
+            {
+                xdnd.leave();
+                source_window = msg.data.l[0];
+                xdnd.owner = wd->owner;
+                xdnd_types.clear();
+                if (msg.data.l[1] & 1)
+                {
+                    Atom *list = nullptr;
+                    auto count =
+                        get_window_property(source_window, atom("XdndTypeList"), XA_ATOM, (unsigned char **)&list);
+                    if (list)
+                    {
+                        xdnd_types.assign(list, list + count);
+                        x.XFree(list);
+                    }
+                }
+                else
+                    for (int i = 2; i < 5; ++i)
+                        if (msg.data.l[i]) xdnd_types.push_back(msg.data.l[i]);
+                for (auto id : xdnd_types)
+                {
+                    char *name = x.XGetAtomName(g_ctx->display, id);
+                    xdnd.types.push_back(name ? transfer::resolve(name) : mime_types::binary);
+                    if (name) x.XFree(name);
+                }
+                for (size_t i = xdnd.types.size(); i > 0; --i)
+                    if (xdnd.types[i - 1] == mime_types::uri_list)
+                    {
+                        xdnd.types.push_back(mime_types::files);
+                        auto id = xdnd_types[i - 1];
+                        xdnd_types.push_back(id);
+                    }
+                xdnd.send(drag_phase::enter);
+                return true;
+            }
+            if (!source_window || source_window != Window(msg.data.l[0]) || wd->owner != xdnd.owner) return false;
+            if (kind == atom("XdndLeave"))
+            {
+                xdnd.leave();
+                source_window = None;
+                return true;
+            }
+            bool drop = kind == atom("XdndDrop");
+            if (!drop && kind != atom("XdndPosition")) return false;
+            bool accepted = false;
+            if (!drop)
+            {
+                Window child;
+                int px = 0, py = 0;
+                x.XTranslateCoordinates(g_ctx->display, g_ctx->root, msg.window, short(msg.data.l[2] >> 16),
+                                        short(msg.data.l[2]), &px, &py, &child);
+                xdnd.pos = {px, py};
+                xdnd.selected = Atom(msg.data.l[4]) == atom("XdndActionCopy") ? xdnd.send(drag_phase::over) : 0;
+                accepted = xdnd.selected != 0;
+            }
+            else if (xdnd.selected)
+            {
+                acul::string bytes;
+                const auto type = xdnd_types[xdnd.indices[xdnd.selected]];
+                bytes = read_selection(atom("XdndSelection"), type);
+                accepted = !bytes.empty() && (xdnd.selected != mime_types::files || transfer::decode_paths(bytes)) &&
+                           xdnd.send(drag_phase::drop, {xdnd.selected, {bytes.data(), bytes.size()}}) == xdnd.selected;
+            }
+            XEvent reply{};
+            reply.xclient.type = ClientMessage;
+            reply.xclient.window = source_window;
+            reply.xclient.message_type = atom(drop ? "XdndFinished" : "XdndStatus");
+            reply.xclient.format = 32;
+            reply.xclient.data.l[0] = msg.window;
+            reply.xclient.data.l[1] = (drop ? 0 : 2) | (accepted ? 1 : 0);
+            reply.xclient.data.l[drop ? 2 : 4] = accepted ? atom("XdndActionCopy") : None;
+            x.XSendEvent(g_ctx->display, source_window, False, NoEventMask, &reply);
+            x.XFlush(g_ctx->display);
+            if (drop)
+            {
+                xdnd.leave();
+                source_window = None;
+            }
+            return true;
+        }
+
         static Atom write_target_to_property(const XSelectionRequestEvent *request)
         {
             auto &xlib = g_ctx->xlib;
@@ -192,6 +282,28 @@ namespace awin
                 return None;
             }
 
+            if (request->selection == g_ctx->select_atoms.CLIPBOARD)
+            {
+                acul::vector<Atom> supported{g_ctx->select_atoms.TARGETS};
+                for (auto &item : g_env->transfer.published)
+                {
+                    auto id = atom(transfer::name(item.type));
+                    supported.push_back(id);
+                    if (item.type == mime_types::plain_text) supported.push_back(g_ctx->select_atoms.UTF8_STRING);
+                    if (request->target == id ||
+                        (item.type == mime_types::plain_text && request->target == g_ctx->select_atoms.UTF8_STRING))
+                    {
+                        xlib.XChangeProperty(g_ctx->display, request->requestor, request->property, request->target, 8,
+                                             PropModeReplace, (const unsigned char *)item.bytes.data(),
+                                             item.bytes.size());
+                        return request->property;
+                    }
+                }
+                if (request->target != g_ctx->select_atoms.TARGETS) return None;
+                xlib.XChangeProperty(g_ctx->display, request->requestor, request->property, XA_ATOM, 32,
+                                     PropModeReplace, (unsigned char *)supported.data(), supported.size());
+                return request->property;
+            }
             if (request->target == g_ctx->select_atoms.TARGETS)
             {
                 // The list of supported targets was requested
@@ -892,7 +1004,8 @@ namespace awin
                     return;
                 }
                 case ClientMessage:
-                    if (!filtered && event->xclient.message_type != None) on_client_msg(event, window_data);
+                    if (!filtered && event->xclient.message_type != None && !handle_xdnd(event->xclient, window_data))
+                        on_client_msg(event, window_data);
                     return;
 
                 case FocusIn:
@@ -907,7 +1020,6 @@ namespace awin
                     if (window_data->ic) xlib.XSetICFocus(window_data->ic);
 
                     set_window_state_flag(window_data->state_flags, window_state_flags::focused, true);
-                    set_window_state_flag(window_data->state_flags, window_state_flags::accepts_surface_update, true);
                     acul::events::dispatch_event_group<focus_event>(g_env->events.focus, window_data->owner, true);
                     toogle_rid(true);
                     g_ctx->focused_window = window_data;
@@ -925,8 +1037,8 @@ namespace awin
                     if (window_data->ic) xlib.XUnsetICFocus(window_data->ic);
 
                     set_window_state_flag(window_data->state_flags, window_state_flags::focused, false);
-                    set_window_state_flag(window_data->state_flags, window_state_flags::accepts_surface_update, false);
                     acul::events::dispatch_event_group<focus_event>(g_env->events.focus, window_data->owner, false);
+                    release_pressed_keys(window_data);
                     toogle_rid(false);
                     return;
                 }
@@ -1123,6 +1235,9 @@ namespace awin
                 AWIN_LOG_ERROR("failed to create window");
                 return false;
             }
+            unsigned long xdnd_version = 5;
+            xlib.XChangeProperty(g_ctx->display, x11_data->window, atom("XdndAware"), XA_ATOM, 32, PropModeReplace,
+                                 (unsigned char *)&xdnd_version, 1);
             AWIN_LOG_INFO("created X11 window: %lu", x11_data->window);
             xlib.XSaveContext(g_ctx->display, x11_data->window, g_ctx->xcontext, (XPointer)x11_data);
             window_data->flags = flags;
@@ -1170,6 +1285,12 @@ namespace awin
 
         void destroy(window_data *window_data)
         {
+            if (g_ctx->xdnd.owner == window_data->owner)
+            {
+                g_ctx->xdnd = {};
+                g_ctx->xdnd_types.clear();
+                g_ctx->source_window = None;
+            }
             auto *x11_data = (x11_window_data *)window_data;
             auto &xlib = g_ctx->xlib;
             untrack_active_resize_window(x11_data);
@@ -1383,7 +1504,9 @@ namespace awin
         void wait_events_timeout()
         {
             f64 resize_timeout = AWIN_RESIZE_POLL_TICK;
-            f64 *timeout = g_env->timeout > AWIN_TIMEOUT_INF ? &g_env->timeout : NULL;
+            f64 requested = g_env->timeout;
+            g_env->timeout = AWIN_TIMEOUT_INF;
+            f64 *timeout = requested > AWIN_TIMEOUT_INF ? &requested : NULL;
             if (has_active_resize_tracker())
             {
                 if (!timeout || *timeout > AWIN_RESIZE_POLL_TICK) timeout = &resize_timeout;
@@ -1407,10 +1530,7 @@ namespace awin
         void set_window_icon(window_data *w, const acul::vector<image> &images)
         {
             size_t total = 0;
-            for (const auto &img : images)
-            {
-                total += 2 + size_t(img.dimenstions.x) * size_t(img.dimenstions.y);
-            }
+            for (const auto &img : images) total += 2 + size_t(img.dimenstions.x) * size_t(img.dimenstions.y);
 
             acul::vector<unsigned long> buf;
             buf.reserve(total);
@@ -1461,24 +1581,21 @@ namespace awin
                 unsigned int fallback;
             };
 
-            static const acul::hashmap<cursor::type, Shape> cursor_map = {
-                {cursor::type::arrow, {"left_ptr", XC_left_ptr}},
-                {cursor::type::ibeam, {"xterm", XC_xterm}},
-                {cursor::type::crosshair, {"crosshair", XC_crosshair}},
-                {cursor::type::hand, {"hand2", XC_hand2}},
-                {cursor::type::resize_ew, {"sb_h_double_arrow", XC_sb_h_double_arrow}},
-                {cursor::type::resize_ns, {"sb_v_double_arrow", XC_sb_v_double_arrow}},
-                {cursor::type::resize_nwse, {"bottom_right_corner", XC_bottom_right_corner}},
-                {cursor::type::resize_nesw, {"bottom_left_corner", XC_bottom_left_corner}},
-                {cursor::type::resize_all, {"fleur", XC_fleur}},
-                {cursor::type::not_allowed, {"not-allowed", XC_pirate}}, // fallback shape
+            static constexpr Shape cursor_map[] = {
+                {"left_ptr", XC_left_ptr},                       // arrow
+                {"xterm", XC_xterm},                             // ibeam
+                {"crosshair", XC_crosshair},                     // crosshair
+                {"hand2", XC_hand2},                             // hand
+                {"sb_h_double_arrow", XC_sb_h_double_arrow},     // resize_ew
+                {"sb_v_double_arrow", XC_sb_v_double_arrow},     // resize_ns
+                {"bottom_right_corner", XC_bottom_right_corner}, // resize_nwse
+                {"bottom_left_corner", XC_bottom_left_corner},   // resize_nesw
+                {"fleur", XC_fleur},                             // resize_all
+                {"not-allowed", XC_pirate},                      // not_allowed
             };
-
-            auto it = cursor_map.find(type);
-            if (it == cursor_map.end()) return nullptr;
-
-            const auto &entry = it->second;
-
+            const auto index = static_cast<size_t>(type);
+            if (index >= sizeof(cursor_map) / sizeof(cursor_map[0])) return nullptr;
+            const auto &entry = cursor_map[index];
             auto *cursor = acul::alloc<x11_cursor>();
             cursor->handle = load_system_cursor(g_ctx->display, entry.name, entry.fallback);
             return cursor;

@@ -61,8 +61,7 @@ namespace awin
             void (*push_empty_event)();
             f32 (*get_dpi)(window_data *);
             acul::ipoint32 (*get_window_size)(const window &);
-            acul::string (*get_clipboard_string)();
-            void (*set_clipboard_string)(const acul::string &);
+            bool (*publish_clipboard)();
         };
 
         struct linux_cursor_caller
