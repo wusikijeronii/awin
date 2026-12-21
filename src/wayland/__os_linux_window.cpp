@@ -406,7 +406,7 @@ namespace awin
         {
             set_window_state_flag(window->state_flags, window_state_flags::focused, true);
             acul::events::dispatch_event_group<focus_event>(g_env->events.focus, window->owner, true);
-            if (!g_ctx->relative_pointer_manager || window->relative_pointer) return;
+            if (!g_ctx->pointer || !g_ctx->relative_pointer_manager || window->relative_pointer) return;
             window->relative_pointer =
                 zwp_relative_pointer_manager_v1_get_relative_pointer(g_ctx->relative_pointer_manager, g_ctx->pointer);
             zwp_relative_pointer_v1_add_listener(window->relative_pointer, &relative_pointer_listener, window);
@@ -628,8 +628,16 @@ namespace awin
         static void data_device_handle_enter(void *, wl_data_device *, u32 serial, wl_surface *surface, wl_fixed_t x,
                                              wl_fixed_t y, wl_data_offer *offer)
         {
-            auto *wd = static_cast<wayland_window_data *>(wl_surface_get_user_data(surface));
-            if (!offer || !wd) return;
+            if (!offer) return;
+            auto *wd = surface && wl_proxy_get_tag((wl_proxy *)surface) == &g_ctx->tag
+                           ? static_cast<wayland_window_data *>(wl_surface_get_user_data(surface))
+                           : nullptr;
+            if (!wd)
+            {
+                g_ctx->incoming.erase(offer);
+                wl_data_offer_destroy(offer);
+                return;
+            }
             g_ctx->drag_offer = offer;
             g_ctx->drag_serial = serial;
             g_ctx->current_drag.owner = wd->owner;

@@ -915,15 +915,16 @@ namespace awin
                 return;
             }
 
-            x11_window_data *window_data = nullptr;
-            if (xlib.XFindContext(g_ctx->display, event->xany.window, g_ctx->xcontext, (XPointer *)&window_data) != 0)
-                return;
-
+            // Clipboard requests target the helper window, which has no window_data.
             if (event->type == SelectionRequest)
             {
                 handle_selection_request(event);
                 return;
             }
+
+            x11_window_data *window_data = nullptr;
+            if (xlib.XFindContext(g_ctx->display, event->xany.window, g_ctx->xcontext, (XPointer *)&window_data) != 0)
+                return;
 
             switch (event->type)
             {
