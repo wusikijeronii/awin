@@ -84,6 +84,7 @@ struct zwp_relative_pointer_manager_v1;
 struct zwp_relative_pointer_v1;
 struct zwp_pointer_constraints_v1;
 struct xdg_activation_v1;
+struct xdg_activation_token_v1;
 struct xdg_surface;
 struct xdg_toplevel;
 struct zxdg_toplevel_decoration_v1;
@@ -314,6 +315,7 @@ namespace awin::platform::wayland
         wl_data_device_manager *data_device_manager;
         wl_data_device *data_device;
         xdg_wm_base *wm_base;
+        xdg_activation_v1 *activation = nullptr;
         zxdg_decoration_manager_v1 *decoration_manager;
         wp_viewporter *viewporter;
         zwp_relative_pointer_manager_v1 *relative_pointer_manager;

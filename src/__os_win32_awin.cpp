@@ -1246,6 +1246,7 @@ namespace awin
                     if (!ok || platform::input_drop(wd->owner, drag_phase::drop, {pt.x, pt.y}, offer,
                                                     {type, {bytes.data(), bytes.size()}}) != type)
                         return S_OK;
+                    if (GetForegroundWindow() != hwnd) SetForegroundWindow(hwnd);
                 }
                 *effect = DROPEFFECT_COPY;
                 return S_OK;

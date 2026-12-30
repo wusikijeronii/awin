@@ -172,6 +172,9 @@ namespace awin::platform::wayland
             g_ctx->wm_base = (xdg_wm_base *)wl_registry_bind(registry, name, &xdg_wm_base_interface, 1);
             xdg_wm_base_add_listener(g_ctx->wm_base, &wm_base_listener, NULL);
         }
+        else if (strcmp(interface, "xdg_activation_v1") == 0)
+            g_ctx->activation =
+                (xdg_activation_v1 *)wl_registry_bind(registry, name, &xdg_activation_v1_interface, 1);
         else if (strcmp(interface, "zxdg_decoration_manager_v1") == 0)
             g_ctx->decoration_manager = (zxdg_decoration_manager_v1 *)wl_registry_bind(
                 registry, name, &zxdg_decoration_manager_v1_interface, 1);
@@ -377,6 +380,7 @@ namespace awin::platform::wayland
         if (g_ctx->shm) wl_shm_destroy(g_ctx->shm);
         if (g_ctx->viewporter) wp_viewporter_destroy(g_ctx->viewporter);
         if (g_ctx->decoration_manager) zxdg_decoration_manager_v1_destroy(g_ctx->decoration_manager);
+        if (g_ctx->activation) xdg_activation_v1_destroy(g_ctx->activation);
         if (g_ctx->wm_base) xdg_wm_base_destroy(g_ctx->wm_base);
         if (g_ctx->selection_source) wl_data_source_destroy(g_ctx->selection_source);
         if (g_ctx->data_device) wl_data_device_destroy(g_ctx->data_device);

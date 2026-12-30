@@ -17,6 +17,7 @@ namespace awin::platform::wayland
     struct wayland_window_data final : window_data
     {
         wl_surface *surface;
+        xdg_activation_token_v1 *drop_token = nullptr;
         acul::string title;
         bool hovered, activated;
         i32 buffer_scale;

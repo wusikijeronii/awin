@@ -668,6 +668,30 @@ namespace awin
         {
             route_drag(drag_phase::over, x, y);
         }
+        static void activate_drop_target()
+        {
+            if (!g_ctx->activation || !g_ctx->seat) return;
+            static const xdg_activation_token_v1_listener listener{
+                [](void *user, xdg_activation_token_v1 *token, const char *value) {
+                    auto *target = static_cast<wayland_window_data *>(user);
+                    xdg_activation_v1_activate(g_ctx->activation, value, target->surface);
+                    xdg_activation_token_v1_destroy(token);
+                    target->drop_token = nullptr;
+                }};
+            for (auto *target : g_ctx->windows)
+            {
+                if (target->owner != g_ctx->current_drag.owner) continue;
+                if (target->drop_token) xdg_activation_token_v1_destroy(target->drop_token);
+                auto *token = target->drop_token = xdg_activation_v1_get_activation_token(g_ctx->activation);
+                if (!token) return;
+                xdg_activation_token_v1_add_listener(token, &listener, target);
+                xdg_activation_token_v1_set_serial(token, g_ctx->drag_serial, g_ctx->seat);
+                xdg_activation_token_v1_set_surface(token, target->surface);
+                xdg_activation_token_v1_commit(token);
+                return;
+            }
+        }
+
         static void data_device_handle_drop(void *user, wl_data_device *device)
         {
             auto &drag = g_ctx->current_drag;
@@ -679,9 +703,11 @@ namespace awin
                 acul::string bytes;
                 bytes = read_data_offer_as_string(offer, mime);
                 if (!bytes.empty() && (drag.selected != mime_types::files || transfer::decode_paths(bytes)) &&
-                    drag.send(drag_phase::drop, {drag.selected, {bytes.data(), bytes.size()}}) == drag.selected &&
-                    wl_data_offer_get_version(offer) >= 3)
-                    wl_data_offer_finish(offer);
+                    drag.send(drag_phase::drop, {drag.selected, {bytes.data(), bytes.size()}}) == drag.selected)
+                {
+                    if (wl_data_offer_get_version(offer) >= 3) wl_data_offer_finish(offer);
+                    activate_drop_target();
+                }
             }
             data_device_handle_leave(user, device);
         }
@@ -1341,6 +1367,7 @@ namespace awin
                 release_drag_offer();
             }
             auto *wl_data = (wayland_window_data *)window_data;
+            if (wl_data->drop_token) xdg_activation_token_v1_destroy(wl_data->drop_token);
             auto it = acul::find(g_ctx->windows.begin(), g_ctx->windows.end(), wl_data);
             if (it != g_ctx->windows.end()) g_ctx->windows.erase(it);
             if (wl_data == g_ctx->pointer_focus) g_ctx->pointer_focus = NULL;

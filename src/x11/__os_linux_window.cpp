@@ -255,6 +255,18 @@ namespace awin
             reply.xclient.data.l[1] = (drop ? 0 : 2) | (accepted ? 1 : 0);
             reply.xclient.data.l[drop ? 2 : 4] = accepted ? atom("XdndActionCopy") : None;
             x.XSendEvent(g_ctx->display, source_window, False, NoEventMask, &reply);
+            if (drop && accepted && g_ctx->wm.NET_ACTIVE_WINDOW)
+            {
+                XEvent activate{};
+                activate.xclient.type = ClientMessage;
+                activate.xclient.window = msg.window;
+                activate.xclient.message_type = g_ctx->wm.NET_ACTIVE_WINDOW;
+                activate.xclient.format = 32;
+                activate.xclient.data.l[0] = 1; // Application request.
+                activate.xclient.data.l[1] = msg.data.l[2]; // XdndDrop timestamp.
+                x.XSendEvent(g_ctx->display, g_ctx->root, False, SubstructureRedirectMask | SubstructureNotifyMask,
+                             &activate);
+            }
             x.XFlush(g_ctx->display);
             if (drop)
             {
